@@ -141,7 +141,9 @@ namespace Robust.Server.GameObjects
         /// <inheritdoc />
         public event EventHandler<object>? ReceivedSystemMessage;
 
-        private readonly PriorityQueue<MsgEntity> _queue = new(new MessageSequenceComparer());
+        // Each message with the order it arrived in, so messages of the same tick and sequence keep it
+        private readonly PriorityQueue<(ulong Arrival, MsgEntity Msg)> _queue = new(new ArrivalComparer());
+        private ulong _arrivals;
 
         private readonly Dictionary<ICommonSession, uint> _lastProcessedSequencesCmd =
             new();
@@ -165,9 +167,9 @@ namespace Robust.Server.GameObjects
 
             using (_entityNetHistogram?.NewTimer())
             {
-                while (_queue.Count != 0 && _queue.Peek().SourceTick <= _gameTiming.CurTick)
+                while (_queue.Count != 0 && _queue.Peek().Msg.SourceTick <= _gameTiming.CurTick)
                 {
-                    DispatchEntityNetworkMessage(_queue.Take());
+                    DispatchEntityNetworkMessage(_queue.Take().Msg);
                 }
             }
 
@@ -234,7 +236,7 @@ namespace Robust.Server.GameObjects
                 }
             }
 
-            _queue.Add(message);
+            _queue.Add((++_arrivals, message));
         }
 
         private void DispatchEntityNetworkMessage(MsgEntity message)
@@ -307,6 +309,25 @@ namespace Robust.Server.GameObjects
                 }
 
                 return y.Sequence.CompareTo(x.Sequence);
+            }
+        }
+
+        /// <summary>
+        ///     <see cref="MessageSequenceComparer"/>, then the order the messages arrived in. Most messages have
+        ///     sequence 0, and a heap does not keep the order of equal items: two messages a client sent in the same
+        ///     tick could be handled in either order.
+        /// </summary>
+        internal sealed class ArrivalComparer : IComparer<(ulong Arrival, MsgEntity Msg)>
+        {
+            private static readonly MessageSequenceComparer Sequence = new();
+
+            public int Compare((ulong Arrival, MsgEntity Msg) x, (ulong Arrival, MsgEntity Msg) y)
+            {
+                var cmp = Sequence.Compare(x.Msg, y.Msg);
+                if (cmp != 0)
+                    return cmp;
+
+                return y.Arrival.CompareTo(x.Arrival);
             }
         }
 
