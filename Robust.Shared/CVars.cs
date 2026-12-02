@@ -109,6 +109,13 @@ namespace Robust.Shared
             CVarDef.Create("net.pool_size", 512, CVar.CLIENT | CVar.SERVER);
 
         /// <summary>
+        /// A file path: each second, the count and bytes of the messages sent so far, by kind (entity system
+        /// events by event type), are written there. For finding what fills the network. Empty: off.
+        /// </summary>
+        public static readonly CVarDef<string> NetSendStats =
+            CVarDef.Create("net.send_stats", "");
+
+        /// <summary>
         /// Server: seconds a queued message can wait for more before it is sent. The server sends once at the end
         /// of each tick (all of the tick's messages to a client share packets); this is for messages sent at other
         /// times. 0: every message goes out within a millisecond, as before (more and smaller packets).

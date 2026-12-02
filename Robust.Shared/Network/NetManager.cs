@@ -260,6 +260,7 @@ namespace Robust.Shared.Network
             }
 
             _mainThreadId = Environment.CurrentManagedThreadId;
+            _sendStatsPath = _config.GetCVar(CVars.NetSendStats) is { Length: > 0 } statsPath ? statsPath : null;
 
             _strings.Sawmill = _logger;
 
@@ -631,6 +632,7 @@ namespace Robust.Shared.Network
 
         public void ProcessPackets()
         {
+            WriteSendStats();
             var sentMessages = 0L;
             var recvMessages = 0L;
             var sentBytes = 0L;
@@ -1289,8 +1291,48 @@ namespace Robust.Shared.Network
             CoreSendMessage(channel, message);
         }
 
+        // net.send_stats: kind -> (messages, bytes) sent so far
+        private string? _sendStatsPath;
+        private readonly Dictionary<string, (long Count, long Bytes)> _sendStats = new();
+        private DateTime _sendStatsNextWrite;
+
+        private void WriteSendStats()
+        {
+            if (_sendStatsPath == null || DateTime.UtcNow < _sendStatsNextWrite)
+                return;
+
+            _sendStatsNextWrite = DateTime.UtcNow.AddSeconds(1);
+            var text = new System.Text.StringBuilder();
+            lock (_sendStats)
+            {
+                foreach (var (kind, (count, bytes)) in _sendStats)
+                    text.Append(kind).Append('\t').Append(count).Append('\t').Append(bytes).Append('\n');
+            }
+
+            try
+            {
+                System.IO.File.WriteAllText(_sendStatsPath, text.ToString());
+            }
+            catch (System.IO.IOException)
+            {
+                // A reader has the file: the next write has all of it
+            }
+        }
+
         private void LogSend(NetMessage message, NetDeliveryMethod method, NetOutgoingMessage packet)
         {
+            if (_sendStatsPath != null)
+            {
+                var kind = message is Messages.MsgEntity { Type: GameObjects.EntityMessageType.SystemMessage } entity
+                    ? "MsgEntity:" + entity.SystemMessage.GetType().Name
+                    : message.GetType().Name;
+                lock (_sendStats)
+                {
+                    _sendStats.TryGetValue(kind, out var stat);
+                    _sendStats[kind] = (stat.Count + 1, stat.Bytes + packet.LengthBytes);
+                }
+            }
+
             if (_loggerPacket.IsLogLevelEnabled(LogLevel.Verbose))
                 _loggerPacket.Verbose($"SEND: {message.GetType().Name} {method} {packet.LengthBytes}");
         }
