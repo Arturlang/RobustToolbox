@@ -109,6 +109,14 @@ namespace Robust.Shared
             CVarDef.Create("net.pool_size", 512, CVar.CLIENT | CVar.SERVER);
 
         /// <summary>
+        /// Server: seconds a queued message can wait for more before it is sent. The server sends once at the end
+        /// of each tick (all of the tick's messages to a client share packets); this is for messages sent at other
+        /// times. 0: every message goes out within a millisecond, as before (more and smaller packets).
+        /// </summary>
+        public static readonly CVarDef<float> NetFlushDelay =
+            CVarDef.Create("net.flush_delay", 0.005f, CVar.SERVERONLY);
+
+        /// <summary>
         /// Maximum UDP payload size to send by default, for IPv4.
         /// </summary>
         /// <seealso cref="NetMtuExpand"/>

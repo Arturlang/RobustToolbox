@@ -77,6 +77,11 @@ namespace Robust.Shared.Network
         void ProcessPackets();
 
         /// <summary>
+        ///     Puts all queued messages on the wire now. The server calls it at the end of each tick.
+        /// </summary>
+        void FlushSendQueue();
+
+        /// <summary>
         ///     Broadcasts a message to every connected channel.
         /// </summary>
         /// <param name="message">The message to broadcast.</param>

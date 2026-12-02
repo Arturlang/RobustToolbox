@@ -766,6 +766,9 @@ namespace Robust.Server
             {
                 _stateManager.SendGameStateUpdate();
             }
+
+            // The tick's states and events to each client in full packets, now
+            _network.FlushSendQueue();
         }
 
         private void FrameUpdate(FrameEventArgs frameEventArgs)

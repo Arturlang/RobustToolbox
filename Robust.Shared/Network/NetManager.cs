@@ -621,6 +621,14 @@ namespace Robust.Shared.Network
             _initialized = false;
         }
 
+        public void FlushSendQueue()
+        {
+            foreach (var peer in _netPeers)
+            {
+                peer.Peer.FlushSendQueue();
+            }
+        }
+
         public void ProcessPackets()
         {
             var sentMessages = 0L;
@@ -831,6 +839,10 @@ namespace Robust.Shared.Network
 #if DEBUG
             netConfig.ConnectionTimeout = 30000f;
 #endif
+
+            // The server sends in one burst a tick (FlushSendQueue). The client's few messages go at once.
+            if (IsServer)
+                netConfig.AutoFlushDelay = _config.GetCVar(CVars.NetFlushDelay);
 
             // MTU stuff.
             netConfig.MaximumTransmissionUnit = _config.GetCVar(CVars.NetMtu);

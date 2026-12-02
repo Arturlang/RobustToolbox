@@ -108,6 +108,10 @@ namespace Robust.UnitTesting
                 }
             }
 
+            public void FlushSendQueue()
+            {
+            }
+
             public void ProcessPackets()
             {
                 while (_messageChannel.Reader.TryRead(out var item))
