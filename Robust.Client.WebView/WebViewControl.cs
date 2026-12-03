@@ -40,6 +40,21 @@ namespace Robust.Client.WebView
 
         [ViewVariables] public bool IsLoading => _controlImpl.IsLoading;
 
+        /// <summary>
+        /// Pixel size of the page frame that is drawn; zero before the first paint. It differs from the control's
+        /// pixel size until the browser has painted at a new size.
+        /// </summary>
+        [ViewVariables] public Robust.Shared.Maths.Vector2i PaintedSize => _controlImpl.PaintedSize;
+
+        /// <summary>Frames the browser painted since it started; a new frame shows the page as it is now.</summary>
+        [ViewVariables] public int PaintCount => _controlImpl.PaintCount;
+
+        /// <summary>Asks the browser to paint the whole page again (raises <see cref="PaintCount"/>).</summary>
+        public void RepaintPage()
+        {
+            _controlImpl.RepaintPage();
+        }
+
         public WebViewControl()
         {
             CanKeyboardFocus = true;

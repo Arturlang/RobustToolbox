@@ -82,6 +82,12 @@ namespace Robust.Client.WebView.Headless
         private sealed class WebViewControlImplDummy : DummyBase, IWebViewControlImpl
         {
             public bool IsOpen => false;
+            public Robust.Shared.Maths.Vector2i PaintedSize => default;
+            public int PaintCount => 0;
+
+            public void RepaintPage()
+            {
+            }
 
             public void StartBrowser()
             {
