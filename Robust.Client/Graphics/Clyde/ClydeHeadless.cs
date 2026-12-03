@@ -45,6 +45,7 @@ namespace Robust.Client.Graphics.Clyde
         public ClydeHeadless()
         {
             SixLabors.ImageSharp.Configuration.Default.PreferContiguousImageBuffers = true;
+            Robust.Shared.Utility.ImageFormats.RestrictToGameFormats();
 
             var mainRt = new DummyRenderWindow(this);
             var window = new DummyWindow(mainRt) {Id = new WindowId(1)};

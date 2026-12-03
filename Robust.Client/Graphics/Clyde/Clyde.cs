@@ -97,6 +97,7 @@ namespace Robust.Client.Graphics.Clyde
             _currentBoundRenderTarget = default!;
             _currentRenderTarget = default!;
             SixLabors.ImageSharp.Configuration.Default.PreferContiguousImageBuffers = true;
+            Robust.Shared.Utility.ImageFormats.RestrictToGameFormats();
         }
 
         public bool InitializePreWindowing()
