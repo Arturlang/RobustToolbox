@@ -27,6 +27,13 @@ public static class WCVars
     public static readonly CVarDef<bool> WebHeadless =
         CVarDef.Create("web.headless", false, CVar.CLIENTONLY);
 
+    /// <summary>
+    /// Milliseconds a browser can keep a frame of another size than its control before it is asked for a frame
+    /// again. CEF can paint no frame at a new size until the page changes. 0 = never ask again.
+    /// </summary>
+    public static readonly CVarDef<int> WebSizeRepaintMs =
+        CVarDef.Create("web.size_repaint_ms", 100, CVar.CLIENTONLY);
+
 #if TOOLS
     private const int DefaultRemoteDebugPort = 9222;
 #else
