@@ -416,8 +416,36 @@ namespace Robust.Client.WebView.Cef
                 // the browser keeps painting at the stale scale into a texture sized with
                 // the real scale, leaving part of the control blank. Force a re-query.
                 _data.Browser.GetHost().NotifyScreenInfoChanged();
+                // The texture keeps the last frame until the browser paints at the new size (see Draw).
+                // Do not Invalidate here: CEF then copies the old frame, and the first frame at the new size, which
+                // comes some ms later, is dropped as too soon after it. A page that does not change then kept the
+                // old frame until it changed (1 resize in 5 in scenes/paintstall).
                 _data.Browser.GetHost().WasResized();
-                // The texture keeps the last frame until the browser paints at the new size (see Draw)
+                _sizeRepaintClock.Restart();
+            }
+
+            // An Invalidate (RepaintPage) just before a resize can drop the frame at the new size the same way
+            private readonly System.Diagnostics.Stopwatch _sizeRepaintClock = new();
+
+            /// <summary>
+            /// Asks for a new frame if the last frame is not at the control's size for <paramref name="waitMs"/>.
+            /// Called each frame.
+            /// </summary>
+            public void CheckPaintedSize(int waitMs)
+            {
+                if (waitMs <= 0 || _data is not { Renderer.PaintCount: > 0 } || Owner.Disposed)
+                    return;
+
+                var want = Owner.PixelSize;
+                var painted = PaintedSize;
+                if (want.X <= 0 || want.Y <= 0 ||
+                    (Math.Abs(painted.X - want.X) <= 1 && Math.Abs(painted.Y - want.Y) <= 1))
+                    return;
+
+                if (_sizeRepaintClock.IsRunning && _sizeRepaintClock.ElapsedMilliseconds < waitMs)
+                    return;
+
+                _sizeRepaintClock.Restart();
                 _data.Browser.GetHost().Invalidate(CefPaintElementType.View);
             }
 

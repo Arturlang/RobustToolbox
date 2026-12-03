@@ -166,6 +166,12 @@ namespace Robust.Client.WebView.Cef
         {
             // Calling this makes CEF do its work, without using its own update loop.
             CefRuntime.DoMessageLoopWork();
+
+            var sizeRepaintMs = _cfg.GetCVar(WCVars.WebSizeRepaintMs);
+            foreach (var control in _activeControls)
+            {
+                control.CheckPaintedSize(sizeRepaintMs);
+            }
         }
 
         public void Shutdown()
