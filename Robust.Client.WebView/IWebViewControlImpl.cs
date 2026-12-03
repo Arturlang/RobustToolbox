@@ -11,6 +11,14 @@ namespace Robust.Client.WebView
     {
         public bool IsOpen { get; }
 
+        /// <summary>Pixel size of the page frame that is drawn; zero before the first paint.</summary>
+        Robust.Shared.Maths.Vector2i PaintedSize { get; }
+
+        /// <summary>Frames the browser painted since it started.</summary>
+        int PaintCount { get; }
+
+        void RepaintPage();
+
         void StartBrowser();
         void CloseBrowser();
         void MouseMove(GUIMouseMoveEventArgs args);

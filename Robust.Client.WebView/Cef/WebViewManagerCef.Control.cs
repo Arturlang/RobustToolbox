@@ -170,6 +170,10 @@ namespace Robust.Client.WebView.Cef
             }
 
             public bool IsOpen => _data != null;
+            public Vector2i PaintedSize => _data is { Renderer.PaintCount: > 0 }
+                ? new Vector2i(_data.Renderer.Buffer.Buffer.Width, _data.Renderer.Buffer.Buffer.Height)
+                : default;
+            public int PaintCount => _data?.Renderer.PaintCount ?? 0;
             public bool IsLoading => _data?.Browser.IsLoading ?? false;
 
             public void StartBrowser()
@@ -413,8 +417,7 @@ namespace Robust.Client.WebView.Cef
                 // the real scale, leaving part of the control blank. Force a re-query.
                 _data.Browser.GetHost().NotifyScreenInfoChanged();
                 _data.Browser.GetHost().WasResized();
-                _data.Texture.Dispose();
-                _data.Texture = _clyde.CreateBlankTexture<Rgba32>((Owner.PixelWidth, Owner.PixelHeight));
+                // The texture keeps the last frame until the browser paints at the new size (see Draw)
                 _data.Browser.GetHost().Invalidate(CefPaintElementType.View);
             }
 
@@ -429,18 +432,28 @@ namespace Robust.Client.WebView.Cef
                     _data.Renderer.IsDirty = false;
 
                     var bufImg = _data.Renderer.Buffer.Buffer;
+                    if (_data.Texture.Size != new Vector2i(bufImg.Width, bufImg.Height))
+                    {
+                        _data.Texture.Dispose();
+                        _data.Texture = _clyde.CreateBlankTexture<Rgba32>((bufImg.Width, bufImg.Height));
+                    }
 
-                    _data.Texture.SetSubImage(
-                        Vector2i.Zero,
-                        bufImg,
-                        new UIBox2i(
-                            0, 0,
-                            Math.Min(Owner.PixelWidth, bufImg.Width),
-                            Math.Min(Owner.PixelHeight, bufImg.Height)));
+                    _data.Texture.SetSubImage(Vector2i.Zero, bufImg, new UIBox2i(0, 0, bufImg.Width, bufImg.Height));
                 }
 
                 handle.UseShader(_shaderInstance);
-                handle.DrawTexture(_data.Texture, Vector2.Zero);
+                // A frame of another size (painted before a resize) fills the control, scaled, until the browser
+                // paints at the new size: no blank or clipped edges.
+                var size = Owner.PixelSize;
+                if (_data.Texture.Size == size)
+                    handle.DrawTexture(_data.Texture, Vector2.Zero);
+                else
+                    handle.DrawTextureRect(_data.Texture, UIBox2.FromDimensions(Vector2.Zero, size));
+            }
+
+            public void RepaintPage()
+            {
+                _data?.Browser.GetHost().Invalidate(CefPaintElementType.View);
             }
 
             public void StopLoad()
@@ -572,6 +585,7 @@ namespace Robust.Client.WebView.Cef
             public ImageBuffer Buffer { get; }
             private ControlImpl _control;
             internal volatile bool IsDirty;
+            internal int PaintCount;
 
             internal ControlRenderHandler(ControlImpl control)
             {
@@ -618,7 +632,8 @@ namespace Robust.Client.WebView.Cef
             protected override void OnPaint(CefBrowser browser, CefPaintElementType type, CefRectangle[] dirtyRects,
                 IntPtr buffer, int width, int height)
             {
-                if (_control.Owner.Disposed)
+                // A popup element (an open <select> list) has a buffer of its own size: it is not the view
+                if (_control.Owner.Disposed || type != CefPaintElementType.View)
                     return;
 
                 foreach (var dirtyRect in dirtyRects)
@@ -626,6 +641,7 @@ namespace Robust.Client.WebView.Cef
                     Buffer.UpdateBuffer(width, height, buffer, dirtyRect);
                 }
 
+                PaintCount++;
                 IsDirty = true;
             }
 
