@@ -88,4 +88,18 @@
     <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
     <PackageVersion Include="Microsoft.CodeAnalysis.Workspaces.MSBuild" Version="5.0.0" />
   </ItemGroup>
+  <!--
+  SixLabors.ImageSharp 3.1.12. The fix is 3.2.0, which does not build without a Six Labors licence key.
+  TIFF decoder (v76p, wmxv): no TIFF is decoded, see Robust.Shared/Utility/ImageFormats.cs.
+  TIFF encoders (j9gm, jjfr) and HistogramEqualization (j3p4): not used.
+  ICC profile CLUT (gwg2): a large allocation when a colour profile is parsed; no code here reads one.
+  -->
+  <ItemGroup>
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-v76p-62qx-wwq2" />
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-wmxv-xphr-5c9g" />
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-j3p4-wp97-rph4" />
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-j9gm-c75j-xc9q" />
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-jjfr-hcj7-qf5w" />
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-gwg2-r3hj-4w44" />
+  </ItemGroup>
 </Project>
