@@ -300,7 +300,7 @@ internal partial class Clyde
             SDL.SDL_GL_MakeCurrent(IntPtr.Zero, IntPtr.Zero);
 
             if (parameters.Visible)
-                SDL.SDL_ShowWindow(window);
+                WinThreadWinSetVisible(new CmdWinSetVisible { Window = window, Visible = true, Activate = parameters.ActivateOnShow });
 
             return (window, glContext);
         }
@@ -434,7 +434,12 @@ internal partial class Clyde
         public void WindowSetVisible(WindowReg window, bool visible)
         {
             window.IsVisible = visible;
-            SendCmd(new CmdWinSetVisible { Window = WinPtr(window), Visible = visible });
+            SendCmd(new CmdWinSetVisible
+            {
+                Window = WinPtr(window),
+                Visible = visible,
+                Activate = window.ActivateOnShow
+            });
         }
 
         public void WindowSetRelativeMouseMode(WindowReg window, bool enabled)
@@ -450,10 +455,28 @@ internal partial class Clyde
 
         private static void WinThreadWinSetVisible(CmdWinSetVisible cmd)
         {
-            if (cmd.Visible)
-                SDL.SDL_ShowWindow(cmd.Window);
-            else
+            if (!cmd.Visible)
+            {
                 SDL.SDL_HideWindow(cmd.Window);
+                return;
+            }
+
+            // The hint is read at show time only; set it back so other windows activate as before
+            if (!cmd.Activate)
+                SDL.SDL_SetHint(SDL.SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0");
+            SDL.SDL_ShowWindow(cmd.Window);
+            if (!cmd.Activate)
+                SDL.SDL_ResetHint(SDL.SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN);
+        }
+
+        public void WindowActivate(WindowReg window)
+        {
+            SendCmd(new CmdWinActivate { Window = WinPtr(window) });
+        }
+
+        private static void WinThreadWinActivate(CmdWinActivate cmd)
+        {
+            SDL.SDL_RaiseWindow(cmd.Window);
         }
 
         private void WinThreadWinSetRelativeMouseMode(CmdWinSetRelativeMouseMode cmd)

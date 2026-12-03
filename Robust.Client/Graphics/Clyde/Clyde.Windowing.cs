@@ -342,6 +342,7 @@ namespace Robust.Client.Graphics.Clyde
                     _mainWindow = reg;
 
                 reg.IsVisible = parameters.Visible;
+                reg.ActivateOnShow = parameters.ActivateOnShow;
 
                 _windows.Add(reg);
                 _windowHandles.Add(reg.Handle);
@@ -495,6 +496,7 @@ namespace Robust.Client.Graphics.Clyde
             public bool IsMinimized;
             public string Title = "";
             public bool IsVisible;
+            public bool ActivateOnShow = true;
             public IClydeWindow? Owner;
 
             public bool DisposeOnClose;
@@ -561,6 +563,13 @@ namespace Robust.Client.Graphics.Clyde
                 DebugTools.AssertNotNull(_clyde._windowing);
 
                 _clyde._windowing!.WindowSetRelativeMouseMode(Reg, enabled);
+            }
+
+            public void Activate()
+            {
+                DebugTools.AssertNotNull(_clyde._windowing);
+
+                _clyde._windowing!.WindowActivate(Reg);
             }
 
             public bool DisposeOnClose
