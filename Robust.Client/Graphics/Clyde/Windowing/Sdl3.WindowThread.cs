@@ -105,6 +105,10 @@ internal partial class Clyde
                     WinThreadWinSetVisible(cmd);
                     break;
 
+                case CmdWinActivate cmd:
+                    WinThreadWinActivate(cmd);
+                    break;
+
                 case CmdWinSetRelativeMouseMode cmd:
                     WinThreadWinSetRelativeMouseMode(cmd);
                     break;
@@ -287,6 +291,12 @@ internal partial class Clyde
         {
             public nint Window;
             public bool Visible;
+            public bool Activate = true;
+        }
+
+        private sealed class CmdWinActivate : CmdBase
+        {
+            public nint Window;
         }
 
         private sealed class CmdWinSetRelativeMouseMode : CmdBase

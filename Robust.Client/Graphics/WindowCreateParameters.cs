@@ -13,6 +13,11 @@ namespace Robust.Client.Graphics
         public bool Fullscreen;
 
         /// <summary>
+        /// If false, showing the window does not make it the active window (it does not take the keyboard).
+        /// </summary>
+        public bool ActivateOnShow = true;
+
+        /// <summary>
         /// The window that will "own" this window.
         /// Owned windows always appear on top of their owners and have some other misc behavior depending on the OS.
         /// </summary>

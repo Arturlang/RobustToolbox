@@ -79,6 +79,14 @@ namespace Robust.Client.UserInterface.Controls
         public OSWindowStyles WindowStyles { get; set; }
 
         /// <summary>
+        /// If false, <see cref="Show"/> does not make the window the active one (it does not take the keyboard).
+        /// </summary>
+        /// <remarks>
+        /// Changing this while the window is open has no effect.
+        /// </remarks>
+        public bool ActivateOnShow { get; set; } = true;
+
+        /// <summary>
         /// Raised when the window is being closed
         /// (via calling <see cref="Close"/> or the user clicking the close button).
         /// Can be cancelled.
@@ -128,6 +136,7 @@ namespace Robust.Client.UserInterface.Controls
             parameters.Owner = Owner;
             parameters.StartupLocation = StartupLocation;
             parameters.Visible = false;
+            parameters.ActivateOnShow = ActivateOnShow;
 
             ClydeWindow = _clyde.CreateWindow(parameters);
             ClydeWindow.RequestClosed += OnWindowRequestClosed;
@@ -157,6 +166,14 @@ namespace Robust.Client.UserInterface.Controls
             ClydeWindow.IsVisible = true;
 
             Shown();
+        }
+
+        /// <summary>
+        /// Bring the open window to the front and give it the OS keyboard focus (the OS can refuse).
+        /// </summary>
+        public void Activate()
+        {
+            ClydeWindow?.Activate();
         }
 
         protected virtual void Shown()

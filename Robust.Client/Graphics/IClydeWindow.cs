@@ -32,6 +32,12 @@ namespace Robust.Client.Graphics
         void SetRelativeMouseMode(bool enabled);
 
         /// <summary>
+        /// Bring the window to the front and give it the OS keyboard focus.
+        /// The OS can refuse when another program is in front.
+        /// </summary>
+        void Activate() { }
+
+        /// <summary>
         ///     If set to true, the user closing the window will also <see cref="IDisposable.Dispose"/> it.
         /// </summary>
         bool DisposeOnClose { get; set; }
