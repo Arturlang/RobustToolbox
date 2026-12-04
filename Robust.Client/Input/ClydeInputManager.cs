@@ -9,7 +9,7 @@ namespace Robust.Client.Input
     {
         [Dependency] private IClydeInternal _clyde = default!;
 
-        public override ScreenCoordinates MouseScreenPosition => _clyde.MouseScreenPosition;
+        public override ScreenCoordinates MouseScreenPosition => TestMousePosition ?? _clyde.MouseScreenPosition;
 
         public override string GetKeyName(Keyboard.Key key)
         {

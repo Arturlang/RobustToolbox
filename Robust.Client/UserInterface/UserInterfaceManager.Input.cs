@@ -46,6 +46,9 @@ internal partial class UserInterfaceManager
     private const float TooltipDelay = 0.25f;
     private readonly Dictionary<BoundKeyFunction, Control> _focusedControls = new();
 
+    /// <summary>The modal that took the last press made outside it (MouseFilter Stop), if any</summary>
+    private Control? _pressHeldByModal;
+
     private WindowRoot? _focusedRoot;
 
     private static (Control control, Vector2 rel)? MouseFindControlAtPos(Control control, Vector2 position)
@@ -108,6 +111,21 @@ internal partial class UserInterfaceManager
             args.PointerLocation.Position - control.GlobalPixelPosition);
 
         _doGuiInput(control, guiArgs, (c, ev) => c.KeyBindDown(ev));
+
+        // A modal that holds the mouse (MouseFilter Stop) got a press outside it, closed, and did not handle the
+        // press: it goes on to the control under the mouse, as if the modal had not been open.
+        if (!guiArgs.Handled && control == _pressHeldByModal && !control.VisibleInTree)
+        {
+            _pressHeldByModal = null;
+            if (!HandleCanFocusDown(args.PointerLocation, out var hit))
+                return;
+
+            control = hit.Value.control;
+            guiArgs = new GUIBoundKeyEventArgs(args.Function, args.State, args.PointerLocation, args.CanFocus,
+                args.PointerLocation.Position / control.UIScale - control.GlobalPosition,
+                args.PointerLocation.Position - control.GlobalPixelPosition);
+            _doGuiInput(control, guiArgs, (c, ev) => c.KeyBindDown(ev));
+        }
 
         if (guiArgs.Handled)
         {
@@ -363,6 +381,7 @@ internal partial class UserInterfaceManager
     {
         var hit = MouseGetControlAndRel(pointerPosition);
         var pos = pointerPosition.Position;
+        _pressHeldByModal = null;
 
         // If we have a modal open and the mouse down was outside it, close said modal.
         for (var i = _modalStack.Count - 1; i >= 0; i--)
@@ -381,6 +400,7 @@ internal partial class UserInterfaceManager
                 else
                 {
                     ControlFocused = top;
+                    _pressHeldByModal = top;
                     hitData = null;
                     return false; // prevent anything besides the top modal control from receiving input
                 }

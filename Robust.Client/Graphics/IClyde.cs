@@ -46,6 +46,11 @@ namespace Robust.Client.Graphics
 
         event Action<WindowFocusedEventArgs> OnWindowFocused;
 
+        /// <summary>
+        ///     For tests: a focus change of the window, as the OS gives it. It is handled with the next window events.
+        /// </summary>
+        void TestWindowFocus(IClydeWindow window, bool focused);
+
         event Action<WindowContentScaleEventArgs> OnWindowScaleChanged;
 
         OwnedTexture LoadTextureFromPNGStream(Stream stream, string? name = null,

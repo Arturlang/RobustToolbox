@@ -133,6 +133,11 @@ namespace Robust.Client.Graphics.Clyde
             _eventDispatchQueue.Enqueue(new DEventWindowContentScaleChanged(ev));
         }
 
+        public void TestWindowFocus(IClydeWindow window, bool focused)
+        {
+            SendWindowFocus(new WindowFocusedEventArgs(focused, window));
+        }
+
         private void SendWindowFocus(WindowFocusedEventArgs ev)
         {
             _eventDispatchQueue.Enqueue(new DEventWindowFocus(ev));
