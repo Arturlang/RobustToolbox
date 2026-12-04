@@ -134,6 +134,10 @@ namespace Robust.Client.Graphics.Clyde
             remove { }
         }
 
+        public void TestWindowFocus(IClydeWindow window, bool focused)
+        {
+        }
+
         public event Action<WindowContentScaleEventArgs> OnWindowScaleChanged
         {
             add { }

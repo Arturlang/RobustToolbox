@@ -31,6 +31,12 @@ namespace Robust.Client.Input
         /// </summary>
         ScreenCoordinates MouseScreenPosition { get; }
 
+        /// <summary>
+        ///     For tests: when set, <see cref="MouseScreenPosition"/> gives this place, not the OS mouse. A test can then
+        ///     send mouse buttons through <see cref="KeyDown"/> at a set place.
+        /// </summary>
+        ScreenCoordinates? TestMousePosition { get; set; }
+
         BoundKeyMap NetworkBindMap { get; }
 
         IInputContextContainer Contexts { get; }
