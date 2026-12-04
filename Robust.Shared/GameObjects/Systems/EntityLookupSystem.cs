@@ -571,6 +571,9 @@ public sealed partial class EntityLookupSystem : EntitySystem
             return;
         DebugTools.Assert(!_mapQuery.HasComp(args.Sender));
 
+        if (args.Component.NoLookupTree)
+            return;
+
         if (args.ParentChanged)
             UpdateParent(args.Sender, args.Component);
         else
@@ -827,7 +830,7 @@ public sealed partial class EntityLookupSystem : EntitySystem
         Angle worldRot,
         bool recursive = true)
     {
-        if (xform.Broadphase != null && !xform.Broadphase.Value.IsValid())
+        if (xform.Broadphase != null && !xform.Broadphase.Value.IsValid() || xform.NoLookupTree)
         {
             // This entity was explicitly removed from lookup trees, possibly because it is in a container or has
             // been detached by the PVS system. Do nothing.
@@ -891,6 +894,19 @@ public sealed partial class EntityLookupSystem : EntitySystem
                 childWorldRot,
                 recursive);
         }
+    }
+
+    /// <summary>
+    /// Takes the entity out of the lookup trees and keeps it out: its moves no longer update them. For a server
+    /// whose entities are found by other means. Its children are not changed.
+    /// </summary>
+    public void ExcludeFromTrees(EntityUid uid, TransformComponent xform)
+    {
+        if (xform.NoLookupTree)
+            return;
+
+        RemoveFromEntityTree(uid, xform);
+        xform.NoLookupTree = true;
     }
 
     /// <summary>

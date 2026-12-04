@@ -56,6 +56,13 @@ namespace Robust.Shared.GameObjects
         [ViewVariables]
         internal BroadphaseData? Broadphase;
 
+        /// <summary>
+        ///     When true, the entity is never put in the entity lookup trees, and its moves do no lookup work.
+        ///     Set with <see cref="EntityLookupSystem.ExcludeFromTrees"/>. Not networked.
+        /// </summary>
+        [ViewVariables]
+        public bool NoLookupTree { get; internal set; }
+
         internal bool MatricesDirty = true;
         private Matrix3x2 _localMatrix = Matrix3x2.Identity;
         private Matrix3x2 _invLocalMatrix = Matrix3x2.Identity;
