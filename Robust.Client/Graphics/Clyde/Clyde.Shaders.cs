@@ -245,7 +245,12 @@ namespace Robust.Client.Graphics.Clyde
 
             var lib = includeLib ? _shaderLibrary : "";
             vertexSource = versionHeader + "#define VERTEX_SHADER\n" + lib + vertexSource;
-            fragmentSource = versionHeader + "#define FRAGMENT_SHADER\n" + lib + fragmentSource;
+            // GLES has no default float precision in a fragment shader. A shader that declares a float or vector
+            // with no precision word then does not compile ("No precision specified in this scope").
+            var fragmentPrecision = _isGLES
+                ? "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n"
+                : "";
+            fragmentSource = versionHeader + "#define FRAGMENT_SHADER\n" + fragmentPrecision + lib + fragmentSource;
 
             try
             {
