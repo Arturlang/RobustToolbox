@@ -733,6 +733,20 @@ namespace Robust.Server
 
             _systemConsole.UpdateTick();
 
+            // Env ROBUST_SLOW_TICK_MS: log the parts of each tick that takes longer
+            var slow = SlowTickMs > 0;
+            long t0 = 0, tSys = 0, tPost = 0, tState = 0;
+            var gcPause0 = TimeSpan.Zero;
+            int gc0 = 0, gc1 = 0, gc2 = 0;
+            if (slow)
+            {
+                t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                gcPause0 = GC.GetTotalPauseDuration();
+                gc0 = GC.CollectionCount(0);
+                gc1 = GC.CollectionCount(1);
+                gc2 = GC.CollectionCount(2);
+            }
+
             using (TickUsage.WithLabels("PreEngine").NewTimer())
             {
                 _modLoader.BroadcastUpdate(ModUpdateLevel.PreEngine, frameEventArgs);
@@ -756,20 +770,45 @@ namespace Robust.Server
 
             // Pass Histogram into the IEntityManager.Update so it can do more granular measuring.
             _entityManager.TickUpdate(frameEventArgs.DeltaSeconds, noPredictions: false, TickUsage);
+            if (slow)
+                tSys = System.Diagnostics.Stopwatch.GetTimestamp();
 
             using (TickUsage.WithLabels("PostEngine").NewTimer())
             {
                 _modLoader.BroadcastUpdate(ModUpdateLevel.PostEngine, frameEventArgs);
             }
+            if (slow)
+                tPost = System.Diagnostics.Stopwatch.GetTimestamp();
 
             using (TickUsage.WithLabels("GameState").NewTimer())
             {
                 _stateManager.SendGameStateUpdate();
             }
+            if (slow)
+                tState = System.Diagnostics.Stopwatch.GetTimestamp();
 
             // The tick's states and events to each client in full packets, now
             _network.FlushSendQueue();
+
+            if (slow)
+            {
+                var end = System.Diagnostics.Stopwatch.GetTimestamp();
+                var total = Ms(t0, end);
+                if (total >= SlowTickMs)
+                {
+                    _logger.Warning($"Slow tick {_time.CurTick.Value}: {total:0.0} ms: engine {Ms(t0, tSys):0.0}, content {Ms(tSys, tPost):0.0}, " +
+                                    $"game state {Ms(tPost, tState):0.0}, flush {Ms(tState, end):0.0}; " +
+                                    $"GC pause {(GC.GetTotalPauseDuration() - gcPause0).TotalMilliseconds:0.0} ms, " +
+                                    $"gen0/1/2 +{GC.CollectionCount(0) - gc0}/+{GC.CollectionCount(1) - gc1}/+{GC.CollectionCount(2) - gc2}");
+                }
+            }
         }
+
+        private static readonly int SlowTickMs =
+            int.TryParse(Environment.GetEnvironmentVariable("ROBUST_SLOW_TICK_MS"), out var slowTickMs) ? slowTickMs : 0;
+
+        private static double Ms(long from, long to) =>
+            (to - from) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
 
         private void FrameUpdate(FrameEventArgs frameEventArgs)
         {
