@@ -72,9 +72,11 @@ internal sealed class AudioSource : BaseAudioSource
         {
             // We can't run this code inside the finalizer thread so tell Clyde to clear it up later.
             Master.DeleteSourceOnMainThread(SourceHandle, FilterHandle);
+            DeleteSendFilter(false);
         }
         else
         {
+            DeleteSendFilter(true);
             if (FilterHandle != 0)
                 ALC.EFX.DeleteFilter(FilterHandle);
 

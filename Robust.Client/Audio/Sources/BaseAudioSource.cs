@@ -26,6 +26,14 @@ public abstract class BaseAudioSource : IAudioSource
     /// </summary>
     protected int FilterHandle;
 
+    /// <summary>
+    /// EFX filter on the auxiliary send, if the send is not at full gain.
+    /// </summary>
+    protected int SendFilterHandle;
+
+    private int _sendSlot;
+    private float _sendGain = 1f, _sendGainHF = 1f;
+
     internal readonly AudioManager Master;
 
     /// <summary>
@@ -362,13 +370,109 @@ public abstract class BaseAudioSource : IAudioSource
         if (audio is AuxiliaryAudio impAudio)
         {
             ALC.EFX.Source(SourceHandle, EFXSourceInteger3.AuxiliarySendFilter, impAudio.Handle, 0, 0);
+            _sendSlot = impAudio.Handle;
         }
         else
         {
             ALC.EFX.Source(SourceHandle, EFXSourceInteger3.AuxiliarySendFilter, 0, 0, 0);
+            _sendSlot = 0;
         }
 
+        _sendGain = _sendGainHF = 1f;
         Master._checkAlError();
+    }
+
+    /// <summary>
+    /// Sends the source to an auxiliary slot at a gain (0 to 1) and a high-frequency gain. Gain 0 or no slot: no send.
+    /// </summary>
+    public void SetAuxiliarySend(IAuxiliaryAudio? audio, float gain, float gainHF)
+    {
+        _checkDisposed();
+        if (!IsEfxSupported)
+            return;
+
+        gain = Math.Clamp(gain, 0f, 1f);
+        gainHF = Math.Clamp(gainHF, 0f, 1f);
+        if (audio is not AuxiliaryAudio impAudio || gain <= 0f)
+        {
+            ALC.EFX.Source(SourceHandle, EFXSourceInteger3.AuxiliarySendFilter, 0, 0, 0);
+            _sendSlot = 0;
+            _sendGain = 0f;
+            _sendGainHF = 0f;
+            Master._checkAlError();
+            return;
+        }
+
+        var filter = 0;
+        if (gain < 1f || gainHF < 1f)
+        {
+            if (SendFilterHandle == 0)
+            {
+                SendFilterHandle = ALC.EFX.GenFilter();
+                ALC.EFX.Filter(SendFilterHandle, FilterInteger.FilterType, (int) FilterType.Lowpass);
+            }
+
+            ALC.EFX.Filter(SendFilterHandle, FilterFloat.LowpassGain, gain);
+            ALC.EFX.Filter(SendFilterHandle, FilterFloat.LowpassGainHF, gainHF);
+            filter = SendFilterHandle;
+        }
+
+        ALC.EFX.Source(SourceHandle, EFXSourceInteger3.AuxiliarySendFilter, impAudio.Handle, 0, filter);
+        _sendSlot = impAudio.Handle;
+        _sendGain = gain;
+        _sendGainHF = gainHF;
+        Master._checkAlError();
+    }
+
+    /// <summary>
+    /// Sets the position in 3D. Relative: from the listener, on the listener's axes (x right, y up, z back).
+    /// </summary>
+    public void SetPosition3D(Vector3 position, bool relative)
+    {
+        _checkDisposed();
+        if (!float.IsFinite(position.X) || !float.IsFinite(position.Y) || !float.IsFinite(position.Z))
+            return;
+
+        AL.Source(SourceHandle, ALSourceb.SourceRelative, relative);
+        AL.Source(SourceHandle, ALSource3f.Position, position.X, position.Y, position.Z);
+        Master._checkAlError();
+    }
+
+    /// <summary>
+    /// The source's values as OpenAL has them, for tests.
+    /// </summary>
+    public AudioSourceState GetState()
+    {
+        _checkDisposed();
+        AL.GetSource(SourceHandle, ALSourceb.SourceRelative, out var relative);
+        AL.GetSource(SourceHandle, ALSource3f.Position, out var x, out var y, out var z);
+        AL.GetSource(SourceHandle, ALSourcef.Gain, out var gain);
+        AL.GetSource(SourceHandle, ALSourcef.Pitch, out var pitch);
+        AL.GetSource(SourceHandle, ALSourcef.ReferenceDistance, out var refDistance);
+        AL.GetSource(SourceHandle, ALSourcef.RolloffFactor, out var rolloff);
+        AL.GetSource(SourceHandle, ALSourcef.MaxDistance, out var maxDistance);
+        AL.GetSource(SourceHandle, ALSourceb.Looping, out var looping);
+        var state = AL.GetSource(SourceHandle, ALGetSourcei.SourceState);
+        Master._checkAlError();
+        return new AudioSourceState(relative, new Vector3(x, y, z), gain, pitch, refDistance, rolloff, maxDistance,
+            looping, state == (int) ALSourceState.Playing, _occlusion, _sendSlot, _sendSlot == 0 ? 0f : _sendGain,
+            _sendSlot == 0 ? 0f : _sendGainHF);
+    }
+
+    /// <summary>
+    /// Deletes the send filter; off the main thread it is queued.
+    /// </summary>
+    protected void DeleteSendFilter(bool mainThread)
+    {
+        if (SendFilterHandle == 0)
+            return;
+
+        if (mainThread)
+            ALC.EFX.DeleteFilter(SendFilterHandle);
+        else
+            Master.DeleteFilterOnMainThread(SendFilterHandle);
+
+        SendFilterHandle = 0;
     }
 
     private void SetOcclusionEfx(float gain, float cutoff)
