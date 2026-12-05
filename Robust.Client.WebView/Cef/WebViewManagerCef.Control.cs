@@ -233,6 +233,18 @@ namespace Robust.Client.WebView.Cef
                 _manager._activeControls.Remove(this);
             }
 
+            private Vector2i _popupShift;
+            private UIBox2i _popupBox;
+
+            /// <summary>A point in the drawn popup list goes to CEF where CEF has the popup (it is drawn shifted)</summary>
+            private (int X, int Y) ViewPoint(int x, int y)
+            {
+                if (_popupBox.Width > 0 && _data is { Renderer.PopupVisible: true } && _popupBox.Contains(new Vector2i(x, y)))
+                    return (x - _popupShift.X, y - _popupShift.Y);
+
+                return (x, y);
+            }
+
             public void MouseMove(GUIMouseMoveEventArgs args)
             {
                 if (_data == null)
@@ -240,9 +252,8 @@ namespace Robust.Client.WebView.Cef
 
                 // Logger.Debug();
                 var modifiers = CalcMouseModifiers();
-                var mouseEvent = new CefMouseEvent(
-                    (int)args.RelativePosition.X, (int)args.RelativePosition.Y,
-                    modifiers);
+                var (mx, my) = ViewPoint((int)args.RelativePosition.X, (int)args.RelativePosition.Y);
+                var mouseEvent = new CefMouseEvent(mx, my, modifiers);
 
                 _data.Browser.GetHost().SendMouseMoveEvent(mouseEvent, false);
             }
@@ -263,9 +274,8 @@ namespace Robust.Client.WebView.Cef
                     return;
 
                 var modifiers = CalcMouseModifiers();
-                var mouseEvent = new CefMouseEvent(
-                    (int)args.RelativePosition.X, (int)args.RelativePosition.Y,
-                    modifiers);
+                var (wx, wy) = ViewPoint((int)args.RelativePosition.X, (int)args.RelativePosition.Y);
+                var mouseEvent = new CefMouseEvent(wx, wy, modifiers);
 
                 _data.Browser.GetHost().SendMouseWheelEvent(
                     mouseEvent,
@@ -305,9 +315,8 @@ namespace Robust.Client.WebView.Cef
                         _ => default // not possible
                     };
 
-                    var mouseEvent = new CefMouseEvent(
-                        guiRawEvent.MouseRelative.X, guiRawEvent.MouseRelative.Y,
-                        CefEventFlags.None);
+                    var (cx, cy) = ViewPoint(guiRawEvent.MouseRelative.X, guiRawEvent.MouseRelative.Y);
+                    var mouseEvent = new CefMouseEvent(cx, cy, CefEventFlags.None);
 
                     // Logger.Debug($"MOUSE: {guiRawEvent.Action} {guiRawEvent.Key} {guiRawEvent.ScanCode} {key}");
 
@@ -493,6 +502,25 @@ namespace Robust.Client.WebView.Cef
                     }
 
                     _data.Texture.SetSubImage(Vector2i.Zero, bufImg, new UIBox2i(0, 0, bufImg.Width, bufImg.Height));
+
+                    var popup = _data.Renderer.PopupBuffer.Buffer;
+                    if (_data.Renderer.PopupVisible && popup.Width > 1)
+                    {
+                        // Kept inside the view, as CEF's own OSR sample does; mouse points are moved back by the shift
+                        var rect = _data.Renderer.PopupRect;
+                        var x = Math.Max(0, Math.Min(rect.X, bufImg.Width - popup.Width));
+                        var y = Math.Max(0, Math.Min(rect.Y, bufImg.Height - popup.Height));
+                        _popupShift = new Vector2i(x - rect.X, y - rect.Y);
+                        _popupBox = UIBox2i.FromDimensions(x, y, popup.Width, popup.Height);
+                        var w = Math.Min(popup.Width, bufImg.Width - x);
+                        var h = Math.Min(popup.Height, bufImg.Height - y);
+                        if (w > 0 && h > 0)
+                            _data.Texture.SetSubImage(new Vector2i(x, y), popup, new UIBox2i(0, 0, w, h));
+                    }
+                    else
+                    {
+                        _popupBox = default;
+                    }
                 }
 
                 handle.UseShader(_shaderInstance);
@@ -677,25 +705,41 @@ namespace Robust.Client.WebView.Cef
                 return true;
             }
 
+            // The open list of a <select> is a popup widget: CEF paints it in a buffer of its own, at PopupRect
+            // in view coordinates. It is drawn over the view.
+            public ImageBuffer PopupBuffer { get; } = new();
+            internal volatile bool PopupVisible;
+            internal CefRectangle PopupRect;
+
+            protected override void OnPopupShow(CefBrowser browser, bool show)
+            {
+                PopupVisible = show;
+                IsDirty = true;
+            }
+
             protected override void OnPopupSize(CefBrowser browser, CefRectangle rect)
             {
                 if (_control.Owner.Disposed)
                     return;
+
+                PopupRect = rect;
+                IsDirty = true;
             }
 
             protected override void OnPaint(CefBrowser browser, CefPaintElementType type, CefRectangle[] dirtyRects,
                 IntPtr buffer, int width, int height)
             {
-                // A popup element (an open <select> list) has a buffer of its own size: it is not the view
-                if (_control.Owner.Disposed || type != CefPaintElementType.View)
+                if (_control.Owner.Disposed)
                     return;
 
+                var target = type == CefPaintElementType.View ? Buffer : PopupBuffer;
                 foreach (var dirtyRect in dirtyRects)
                 {
-                    Buffer.UpdateBuffer(width, height, buffer, dirtyRect);
+                    target.UpdateBuffer(width, height, buffer, dirtyRect);
                 }
 
-                PaintCount++;
+                if (type == CefPaintElementType.View)
+                    PaintCount++;
                 IsDirty = true;
             }
 
