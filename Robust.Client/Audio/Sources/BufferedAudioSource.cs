@@ -74,6 +74,7 @@ internal sealed class BufferedAudioSource : BaseAudioSource, IBufferedAudioSourc
         {
             // We can't run this code inside another thread so tell Clyde to clear it up later.
             _master.DeleteBufferedSourceOnMainThread(SourceHandle, FilterHandle);
+            DeleteSendFilter(false);
 
             foreach (var handle in BufferHandles)
             {
@@ -82,6 +83,7 @@ internal sealed class BufferedAudioSource : BaseAudioSource, IBufferedAudioSourc
         }
         else
         {
+            DeleteSendFilter(true);
             if (FilterHandle != 0)
                 ALC.EFX.DeleteFilter(FilterHandle);
 

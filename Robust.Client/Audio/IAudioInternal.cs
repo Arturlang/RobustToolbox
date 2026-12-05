@@ -66,6 +66,11 @@ internal interface IAudioInternal : IAudioManager
     /// </summary>
     void SetZOffset(float f);
 
+    /// <summary>
+    /// The listener and device values as OpenAL has them, for tests.
+    /// </summary>
+    AudioListenerState GetListenerState();
+
     void _checkAlError([CallerMemberName] string callerMember = "", [CallerLineNumber] int callerLineNumber = -1);
 
     /// <summary>

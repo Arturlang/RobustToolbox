@@ -60,6 +60,45 @@ public sealed partial class AudioSystem
         }
     }
 
+    /// <summary>
+    /// As <see cref="SetAuxiliary"/>, with the send at a gain (0 to 1) and a high-frequency gain. Gain 0: no send.
+    /// </summary>
+    public void SetAuxiliarySend(EntityUid uid, AudioComponent audio, EntityUid? auxUid, float gain, float gainHF)
+    {
+        if (gain <= 0f)
+            auxUid = null;
+
+        base.SetAuxiliary(uid, audio, auxUid);
+        if (audio.Source is not Sources.BaseAudioSource source)
+            return;
+
+        source.SetAuxiliarySend(TryComp<AudioAuxiliaryComponent>(auxUid, out var auxComp) ? auxComp.Auxiliary : null,
+            gain, gainHF);
+    }
+
+    /// <summary>
+    /// Places a source in 3D. Relative: from the listener, on the listener's axes (x right, y up, z back), and
+    /// not moved by the system; it must be a global source (see PlayGlobal), as only those keep their position.
+    /// </summary>
+    public void SetPosition3D(AudioComponent audio, System.Numerics.Vector3 position, bool relative)
+    {
+        if (audio.Source is Sources.BaseAudioSource source)
+            source.SetPosition3D(position, relative);
+    }
+
+    /// <summary>
+    /// A source's values as OpenAL has them, for tests; null for a source with no OpenAL source.
+    /// </summary>
+    public AudioSourceState? GetSourceState(AudioComponent audio)
+    {
+        return audio.Source is Sources.BaseAudioSource source ? source.GetState() : null;
+    }
+
+    /// <summary>
+    /// The listener and device values as OpenAL has them, for tests.
+    /// </summary>
+    public AudioListenerState GetListenerState() => _audio.GetListenerState();
+
     public override void SetEffect(EntityUid auxUid, AudioAuxiliaryComponent aux, EntityUid? effectUid)
     {
         base.SetEffect(auxUid, aux, effectUid);

@@ -10,6 +10,7 @@ internal partial class AudioManager
     private readonly ConcurrentQueue<(int sourceHandle, int filterHandle)> _sourceDisposeQueue = new();
     private readonly ConcurrentQueue<(int sourceHandle, int filterHandle)> _bufferedSourceDisposeQueue = new();
     private readonly ConcurrentQueue<int> _bufferDisposeQueue = new();
+    private readonly ConcurrentQueue<int> _filterDisposeQueue = new();
 
     public void FlushALDisposeQueues()
     {
@@ -39,6 +40,17 @@ internal partial class AudioManager
             AL.DeleteBuffer(handle);
             _checkAlError();
         }
+
+        while (_filterDisposeQueue.TryDequeue(out var filter))
+        {
+            if (IsEfxSupported)
+                ALC.EFX.DeleteFilter(filter);
+        }
+    }
+
+    internal void DeleteFilterOnMainThread(int filterHandle)
+    {
+        _filterDisposeQueue.Enqueue(filterHandle);
     }
 
     internal void DeleteSourceOnMainThread(int sourceHandle, int filterHandle)

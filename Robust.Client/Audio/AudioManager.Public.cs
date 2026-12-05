@@ -23,6 +23,21 @@ internal partial class AudioManager
     }
 
     /// <inheritdoc />
+    public AudioListenerState GetListenerState()
+    {
+        AL.GetListener(ALListener3f.Position, out var x, out var y, out var z);
+        // ALC_HRTF_STATUS_SOFT: 1 enabled, 3 required, 4 headphones detected (all on)
+        var status = HasAlContextExtension("ALC_SOFT_HRTF")
+            ? ALC.GetInteger(_openALDevice, (AlcGetInteger) AlcSoftGetInteger.HrtfStatus)
+            : 0;
+        var hrtf = status is 1 or 3 or 4;
+        var model = AL.Get(ALGetInteger.DistanceModel);
+        var doppler = AL.Get(ALGetFloat.DopplerFactor);
+        _checkAlError();
+        return new AudioListenerState(new Vector3(x, y, z), hrtf, model, doppler, IsEfxSupported);
+    }
+
+    /// <inheritdoc />
     public float GetAttenuationGain(float distance, float rolloffFactor, float referenceDistance, float maxDistance)
     {
         switch (_attenuation)

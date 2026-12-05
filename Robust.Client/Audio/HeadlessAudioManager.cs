@@ -111,6 +111,9 @@ internal sealed class HeadlessAudioManager : IAudioInternal
     }
 
     /// <inheritdoc />
+    public AudioListenerState GetListenerState() => default;
+
+    /// <inheritdoc />
     public void _checkAlError(string callerMember = "", int callerLineNumber = -1)
     {
     }
