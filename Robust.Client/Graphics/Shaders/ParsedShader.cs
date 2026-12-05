@@ -272,7 +272,12 @@ namespace Robust.Client.Graphics
         Add,
         Subtract,
         Multiply,
-        Premultiplied
+        Premultiplied,
+        /// <summary>
+        /// Premultiplied source drawn only where the target has alpha, and the target's alpha kept
+        /// (BYOND's BLEND_INSET_OVERLAY, "source atop").
+        /// </summary>
+        Inset
     }
 
     internal enum ShaderPreset : byte

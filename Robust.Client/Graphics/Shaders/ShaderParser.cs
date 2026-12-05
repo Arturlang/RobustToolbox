@@ -108,7 +108,8 @@ namespace Robust.Client.Graphics
                         TokenWord t when t.Word == "none" => ShaderBlendMode.None,
                         TokenWord t when t.Word == "normal" => ShaderBlendMode.Normal,
                         TokenWord t when t.Word == "premultiplied" => ShaderBlendMode.Premultiplied,
-                        _ => throw new ShaderParseException("Expected 'mix', 'add', 'subtract', 'normal', 'none', 'multiply' or 'premultiplied'.")
+                        TokenWord t when t.Word == "inset" => ShaderBlendMode.Inset,
+                        _ => throw new ShaderParseException("Expected 'mix', 'add', 'subtract', 'normal', 'none', 'multiply', 'premultiplied' or 'inset'.")
                     };
 
                     token = _takeToken();
