@@ -31,6 +31,10 @@ namespace Robust.Client.WebView.Cef
             // Disable zygote on Linux.
             commandLine.AppendSwitch("--no-zygote");
 
+            // A test client that runs beside the user's work (see ROBUST_WINDOW_BACKGROUND): no browser sound
+            if (Environment.GetEnvironmentVariable("ROBUST_WINDOW_BACKGROUND") == "1")
+                commandLine.AppendSwitch("mute-audio");
+
             // Work around https://github.com/chromiumembedded/cef/issues/3213
             // Desktop GL force makes Chromium not try to load its own ANGLE/Swiftshader so load paths aren't problematic.
             // UPDATE: That bug got fixed and now this workaround breaks CEF.
