@@ -17,6 +17,11 @@ namespace Robust.Client.UserInterface
     {
         void InitializeTesting();
 
+        /// <summary>
+        ///     For tests: typed text, as the OS window gives it, to the control with keyboard focus.
+        /// </summary>
+        void TestTextEntered(string text);
+
         InterfaceTheme ThemeDefaults { get; }
 
         /// <summary>
