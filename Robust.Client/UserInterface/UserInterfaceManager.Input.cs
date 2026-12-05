@@ -271,6 +271,8 @@ internal partial class UserInterfaceManager
         _doMouseGuiInput(control, guiArgs, (c, ev) => c.MouseWheel(ev), true);
     }
 
+    public void TestTextEntered(string text) => TextEntered(new TextEnteredEventArgs(text));
+
     public void TextEntered(TextEnteredEventArgs textEnteredEvent)
     {
         if (KeyboardFocused == null)
