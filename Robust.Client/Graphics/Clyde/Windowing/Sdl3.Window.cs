@@ -462,11 +462,34 @@ internal partial class Clyde
             }
 
             // The hint is read at show time only; set it back so other windows activate as before
-            if (!cmd.Activate)
+            var activate = cmd.Activate && !BackgroundWindows;
+            if (!activate)
                 SDL.SDL_SetHint(SDL.SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN, "0");
             SDL.SDL_ShowWindow(cmd.Window);
-            if (!cmd.Activate)
+            if (!activate)
                 SDL.SDL_ResetHint(SDL.SDL_HINT_WINDOW_ACTIVATE_WHEN_SHOWN);
+            if (BackgroundWindows)
+                SendToBack(cmd.Window);
+        }
+
+        // Env ROBUST_WINDOW_BACKGROUND=1: no window of this process takes the focus or comes to the front when it
+        // is shown or asks to be raised, and each goes under the other programs' windows. For test clients that
+        // run beside the user's work. A click on the window still gives it the focus.
+        private static readonly bool BackgroundWindows =
+            Environment.GetEnvironmentVariable("ROBUST_WINDOW_BACKGROUND") == "1";
+
+        private static void SendToBack(nint window)
+        {
+            if (!OperatingSystem.IsWindows())
+                return;
+
+            var hWnd = SDL.SDL_GetPointerProperty(SDL.SDL_GetWindowProperties(window),
+                SDL.SDL_PROP_WINDOW_WIN32_HWND_POINTER, 0);
+            if (hWnd == 0)
+                return;
+
+            // HWND_BOTTOM (1), SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE
+            Windows.SetWindowPos((HWND)hWnd, (HWND)1, 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0010);
         }
 
         public void WindowActivate(WindowReg window)
@@ -476,6 +499,9 @@ internal partial class Clyde
 
         private static void WinThreadWinActivate(CmdWinActivate cmd)
         {
+            if (BackgroundWindows)
+                return;
+
             SDL.SDL_RaiseWindow(cmd.Window);
         }
 
