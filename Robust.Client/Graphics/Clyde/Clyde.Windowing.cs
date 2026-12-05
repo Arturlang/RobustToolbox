@@ -468,6 +468,15 @@ namespace Robust.Client.Graphics.Clyde
             DebugTools.AssertNotNull(_windowing);
 
             _windowing!.WindowSetVisible(reg, visible);
+
+            // A resize of a hidden window sends no event. Send it when the window shows, so the render target
+            // and the UI root take the size the window has now.
+            if (visible && !reg.IsDisposed && reg.FramebufferSize is {X: > 0, Y: > 0})
+            {
+                var loaded = RtToLoaded(reg.RenderTarget);
+                if (loaded.Size != reg.FramebufferSize)
+                    SendWindowResized(reg, loaded.Size);
+            }
         }
 
         public void RunOnWindowThread(Action a)
