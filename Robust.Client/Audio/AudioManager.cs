@@ -90,6 +90,11 @@ internal sealed partial class AudioManager : IAudioInternal
                 OpenALSawmill.Warning("HRTF support enabled but no supported specifiers, HRTF will be disabled");
             }
         }
+        else if (supportsHrtf)
+        {
+            // Off means off: with no request OpenAL Soft picks HRTF by itself (for headphones)
+            attributeList = [(int) AlcSoftGetInteger.Hrtf, 0, 0];
+        }
 
         _openALContext = ALC.CreateContext(_openALDevice, attributeList);
 
