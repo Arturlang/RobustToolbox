@@ -18,7 +18,9 @@ public readonly record struct AudioSourceState(
     float Occlusion,
     int AuxiliarySlot,
     float SendGain,
-    float SendGainHF);
+    float SendGainHF,
+    int Channels,
+    int Spatialize);
 
 /// <summary>
 /// The listener and device values as OpenAL has them, for tests.

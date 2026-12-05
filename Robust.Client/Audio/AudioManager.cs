@@ -52,6 +52,13 @@ internal sealed partial class AudioManager : IAudioInternal
     public bool HasAlDeviceExtension(string extension) => _alcDeviceExtensions.Contains(extension);
     public bool HasAlContextExtension(string extension) => _alContextExtensions.Contains(extension);
 
+    private bool? _sourceSpatialize;
+
+    /// <summary>
+    /// AL_SOFT_source_spatialize: a source can be made to spatialize a multichannel buffer (as a downmix to mono).
+    /// </summary>
+    internal bool HasSourceSpatialize => _sourceSpatialize ??= AL.IsExtensionPresent("AL_SOFT_source_spatialize");
+
     internal bool IsEfxSupported;
 
     internal ISawmill OpenALSawmill = default!;

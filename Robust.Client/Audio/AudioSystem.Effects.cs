@@ -87,6 +87,16 @@ public sealed partial class AudioSystem
     }
 
     /// <summary>
+    /// Spatialize a multichannel (stereo) source: mixed to mono and placed, with distance gain. Off: OpenAL's
+    /// default, a stereo buffer plays as it is (no position, no distance gain).
+    /// </summary>
+    public void SetSpatialize(AudioComponent audio, bool spatialize)
+    {
+        if (audio.Source is Sources.BaseAudioSource source)
+            source.SetSpatialize(spatialize);
+    }
+
+    /// <summary>
     /// A source's values as OpenAL has them, for tests; null for a source with no OpenAL source.
     /// </summary>
     public AudioSourceState? GetSourceState(AudioComponent audio)

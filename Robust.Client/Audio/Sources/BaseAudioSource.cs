@@ -438,12 +438,37 @@ public abstract class BaseAudioSource : IAudioSource
         Master._checkAlError();
     }
 
+    // AL_SOFT_source_spatialize
+    private const int AlSourceSpatializeSoft = 0x1214;
+
+    /// <summary>
+    /// Spatialize: a stereo (multichannel) buffer is mixed to mono and placed like a mono one. OpenAL's default
+    /// plays a multichannel buffer as it is, with no position or distance gain. Needs AL_SOFT_source_spatialize.
+    /// </summary>
+    public void SetSpatialize(bool spatialize)
+    {
+        _checkDisposed();
+        if (!Master.HasSourceSpatialize)
+            return;
+
+        // AL_FALSE, AL_TRUE; the default is AL_AUTO (2): mono only
+        AL.Source(SourceHandle, (ALSourcei) AlSourceSpatializeSoft, spatialize ? 1 : 2);
+        Master._checkAlError();
+    }
+
     /// <summary>
     /// The source's values as OpenAL has them, for tests.
     /// </summary>
     public AudioSourceState GetState()
     {
         _checkDisposed();
+        var spatialize = 2;
+        if (Master.HasSourceSpatialize)
+            AL.GetSource(SourceHandle, (ALGetSourcei) AlSourceSpatializeSoft, out spatialize);
+        AL.GetSource(SourceHandle, ALGetSourcei.Buffer, out var buffer);
+        var channels = 0;
+        if (buffer != 0)
+            AL.GetBuffer(buffer, ALGetBufferi.Channels, out channels);
         AL.GetSource(SourceHandle, ALSourceb.SourceRelative, out var relative);
         AL.GetSource(SourceHandle, ALSource3f.Position, out var x, out var y, out var z);
         AL.GetSource(SourceHandle, ALSourcef.Gain, out var gain);
@@ -456,7 +481,7 @@ public abstract class BaseAudioSource : IAudioSource
         Master._checkAlError();
         return new AudioSourceState(relative, new Vector3(x, y, z), gain, pitch, refDistance, rolloff, maxDistance,
             looping, state == (int) ALSourceState.Playing, _occlusion, _sendSlot, _sendSlot == 0 ? 0f : _sendGain,
-            _sendSlot == 0 ? 0f : _sendGainHF);
+            _sendSlot == 0 ? 0f : _sendGainHF, channels, spatialize);
     }
 
     /// <summary>
