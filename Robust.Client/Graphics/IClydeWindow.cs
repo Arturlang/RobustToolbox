@@ -84,6 +84,11 @@ namespace Robust.Client.Graphics
         /// </summary>
         /// <seealso cref="TextInputStart"/>
         void TextInputStop();
+
+        /// <summary>
+        /// True between <see cref="TextInputStart"/> and <see cref="TextInputStop"/>: the OS sends typed text.
+        /// </summary>
+        bool TextInputActive => false;
     }
 
     internal enum WindowProgressState : byte
