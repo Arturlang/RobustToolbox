@@ -138,6 +138,15 @@ namespace Robust.Client.WebView.Cef
             [Dependency] private IClyde _clyde = default!;
             [Dependency] private IInputManager _inputMgr = default!;
 
+            // Windows double click rule (default GetDoubleClickTime, SM_CXDOUBLECLK): a press of the same button
+            // within 500 ms and 4 px of the last press counts on; the page gets dblclick on a count of 2
+            private const long MultiClickMs = 500;
+            private const int MultiClickRange = 4;
+            private CefMouseButtonType _lastPressButton;
+            private long _lastPressMs = -1_000_000;
+            private Vector2 _lastPressPos;
+            private int _clickCount = 1;
+
             private readonly WebViewManagerCef _manager;
             public readonly WebViewControl Owner;
             private readonly ShaderInstance _shaderInstance;
@@ -264,6 +273,21 @@ namespace Robust.Client.WebView.Cef
                     (int)args.Delta.Y * ScrollSpeed);
             }
 
+            /// <summary>The click count of a press: 2 for the second press of a double click, and so on</summary>
+            private int CountClick(CefMouseButtonType button, Vector2i pos)
+            {
+                var now = Environment.TickCount64;
+                var near = Math.Abs(pos.X - _lastPressPos.X) <= MultiClickRange
+                           && Math.Abs(pos.Y - _lastPressPos.Y) <= MultiClickRange;
+                var count = button == _lastPressButton && near && now - _lastPressMs <= MultiClickMs
+                    ? _clickCount + 1
+                    : 1;
+                _lastPressButton = button;
+                _lastPressMs = now;
+                _lastPressPos = pos;
+                return count;
+            }
+
             public bool RawKeyEvent(in GuiRawKeyEvent guiRawEvent)
             {
                 if (_data == null)
@@ -287,8 +311,10 @@ namespace Robust.Client.WebView.Cef
 
                     // Logger.Debug($"MOUSE: {guiRawEvent.Action} {guiRawEvent.Key} {guiRawEvent.ScanCode} {key}");
 
-                    // TODO: double click support?
-                    host.SendMouseClickEvent(mouseEvent, key, guiRawEvent.Action == RawKeyAction.Up, 1);
+                    var up = guiRawEvent.Action == RawKeyAction.Up;
+                    if (!up)
+                        _clickCount = CountClick(key, guiRawEvent.MouseRelative);
+                    host.SendMouseClickEvent(mouseEvent, key, up, _clickCount);
                 }
                 else
                 {
