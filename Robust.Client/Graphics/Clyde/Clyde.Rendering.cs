@@ -1155,6 +1155,9 @@ namespace Robust.Client.Graphics.Clyde
                     case ShaderBlendMode.Premultiplied:
                         GL.BlendFunc(BlendingFactor.One, BlendingFactor.OneMinusSrcAlpha);
                         break;
+                    case ShaderBlendMode.Inset:
+                        GL.BlendFuncSeparate(BlendingFactorSrc.DstAlpha, BlendingFactorDest.OneMinusSrcAlpha, BlendingFactorSrc.Zero, BlendingFactorDest.One);
+                        break;
                 }
         }
 
