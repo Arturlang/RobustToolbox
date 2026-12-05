@@ -493,6 +493,7 @@ namespace Robust.Client.Graphics.Clyde
             public Vector2i PrevWindowPos;
             public Vector2 LastMousePos;
             public bool IsFocused;
+            public bool TextInputActive;
             public bool IsMinimized;
             public string Title = "";
             public bool IsVisible;
@@ -607,6 +608,7 @@ namespace Robust.Client.Graphics.Clyde
             {
                 DebugTools.AssertNotNull(_clyde._windowing);
 
+                Reg.TextInputActive = true;
                 _clyde._windowing!.TextInputStart(Reg);
             }
 
@@ -614,8 +616,11 @@ namespace Robust.Client.Graphics.Clyde
             {
                 DebugTools.AssertNotNull(_clyde._windowing);
 
+                Reg.TextInputActive = false;
                 _clyde._windowing!.TextInputStop(Reg);
             }
+
+            public bool TextInputActive => Reg.TextInputActive;
 
             public void SetWindowProgress(WindowProgressState state, float value)
             {

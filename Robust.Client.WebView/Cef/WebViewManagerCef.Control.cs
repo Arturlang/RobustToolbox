@@ -587,16 +587,17 @@ namespace Robust.Client.WebView.Cef
                 // typing are delivered normally.
                 _data?.Browser.GetHost().SetFocus(true);
 
-                if (_textInputActive)
-                    Owner.Root?.Window?.TextInputStart();
+                // The OS text input stays on while the page has the keys, as in a normal browser. CEF asks for a
+                // "virtual keyboard" only when the user clicks a text box, not when a script calls focus(): with
+                // text input started only on that ask, a box the page focused itself got no typed letters.
+                Owner.Root?.Window?.TextInputStart();
             }
 
             public void FocusExited()
             {
                 _data?.Browser.GetHost().SetFocus(false);
 
-                if (_textInputActive)
-                    Owner.Root?.Window?.TextInputStop();
+                Owner.Root?.Window?.TextInputStop();
             }
 
             public void TextInputStart()
@@ -608,9 +609,8 @@ namespace Robust.Client.WebView.Cef
 
             public void TextInputStop()
             {
+                // Text input stays on while focused (see FocusEntered)
                 _textInputActive = false;
-                if (Owner.HasKeyboardFocus())
-                    Owner.Root?.Window?.TextInputStop();
             }
 
             private sealed class LiveData
