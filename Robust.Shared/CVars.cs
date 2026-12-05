@@ -1412,9 +1412,11 @@ namespace Robust.Shared
         /// <remarks>
         /// This CVar being true isn't necessarily enough to actually use HRTF. Your platform must be using openal-soft,
         /// and your device needs to actually support it (although it almost certainly does).
+        /// OpenDream: off by default, as BYOND (FMOD Ex) pans 3D sounds with no HRTF. It is read before content
+        /// starts, so content cannot change the default.
         /// </remarks>
         public static readonly CVarDef<bool> AudioHrtf =
-            CVarDef.Create("audio.hrtf", true, CVar.CLIENTONLY | CVar.ARCHIVE);
+            CVarDef.Create("audio.hrtf", false, CVar.CLIENTONLY | CVar.ARCHIVE);
 
         /// <summary>
         /// Audio device to try to output audio to by default.
