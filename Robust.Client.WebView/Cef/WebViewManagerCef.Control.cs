@@ -229,6 +229,7 @@ namespace Robust.Client.WebView.Cef
                 _data!.Texture.Dispose();
                 _data.Browser.GetHost().CloseBrowser(true);
                 _data = null;
+                _pendingScripts.Clear();
 
                 _manager._activeControls.Remove(this);
             }
@@ -583,8 +584,46 @@ namespace Robust.Client.WebView.Cef
                 if (_data == null)
                     throw new InvalidOperationException();
 
-                // TODO: this should not run until the browser is done loading seriously does this even work?
+                // While the first page loads, the browser can still give the initial about:blank frame as its main
+                // frame: the page already runs and asks the game things (image requests come on the IO thread), but
+                // the commit is not handled yet. A script sent then was lost. Such scripts wait for the page's frame.
+                if (_pendingScripts.Count > 0 || IsInitialFrame())
+                {
+                    if (_pendingScripts.Count == 0)
+                        _pendingScriptClock.Restart();
+                    _pendingScripts.Add(code);
+                    return;
+                }
+
                 _data.Browser.GetMainFrame().ExecuteJavaScript(code, string.Empty, 1);
+            }
+
+            private readonly List<string> _pendingScripts = new();
+            private readonly System.Diagnostics.Stopwatch _pendingScriptClock = new();
+            private const long PendingScriptMaxMs = 2000;
+
+            private bool IsInitialFrame()
+            {
+                if (_data == null || !_data.Browser.IsLoading)
+                    return false;
+
+                var url = _data.Browser.GetMainFrame().Url;
+                return string.IsNullOrEmpty(url) || url == "about:blank";
+            }
+
+            /// <summary>Sends the scripts that waited for the page's frame. Called each frame.</summary>
+            public void FlushPendingScripts()
+            {
+                if (_pendingScripts.Count == 0 || _data == null || Owner.Disposed)
+                    return;
+
+                if (IsInitialFrame() && _pendingScriptClock.ElapsedMilliseconds < PendingScriptMaxMs)
+                    return;
+
+                var frame = _data.Browser.GetMainFrame();
+                foreach (var code in _pendingScripts)
+                    frame.ExecuteJavaScript(code, string.Empty, 1);
+                _pendingScripts.Clear();
             }
 
             public void AddResourceRequestHandler(Action<IRequestHandlerContext> handler)

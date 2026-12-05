@@ -171,6 +171,7 @@ namespace Robust.Client.WebView.Cef
             foreach (var control in _activeControls)
             {
                 control.CheckPaintedSize(sizeRepaintMs);
+                control.FlushPendingScripts();
             }
         }
 
