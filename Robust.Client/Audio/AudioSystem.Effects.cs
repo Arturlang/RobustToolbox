@@ -86,6 +86,25 @@ public sealed partial class AudioSystem
             source.SetPosition3D(position, relative);
     }
 
+    /// <summary>Playback speed of a source (1 is the file's own rate)</summary>
+    public void SetPitch(AudioComponent audio, float pitch)
+    {
+        audio.Pitch = pitch;
+    }
+
+    public void SetLooping(AudioComponent audio, bool looping)
+    {
+        audio.Looping = looping;
+    }
+
+    /// <summary>The distance to which a source plays at full volume, and (if given) the distance where it ends</summary>
+    public void SetDistances(AudioComponent audio, float reference, float? max = null)
+    {
+        audio.ReferenceDistance = reference;
+        if (max != null)
+            audio.MaxDistance = max.Value;
+    }
+
     /// <summary>
     /// Spatialize a multichannel (stereo) source: mixed to mono and placed, with distance gain. Off: OpenAL's
     /// default, a stereo buffer plays as it is (no position, no distance gain).
