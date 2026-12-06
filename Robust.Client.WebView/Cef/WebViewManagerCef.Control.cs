@@ -441,8 +441,28 @@ namespace Robust.Client.WebView.Cef
                 }
             }
 
+            /// <summary>
+            /// The page's view size: the control's size, or its last size while it has none (a control that is
+            /// moved to another parent is 0x0 for a moment). The page kept a 1x1 view for up to 2 s then, and
+            /// a page that laid itself out in that time saw no room (OpenDream: TGMC's chat found no scroll box).
+            /// </summary>
+            internal Vector2 ViewSize => _viewSize.X >= 1 && _viewSize.Y >= 1 ? _viewSize : Owner.Size;
+
+            private Vector2 _viewSize;
+
             public void Resized()
             {
+                var size = Owner.Size;
+                if (size.X < 1 || size.Y < 1)
+                {
+                    if (_viewSize.X >= 1 && _viewSize.Y >= 1)
+                        return;
+                }
+                else
+                {
+                    _viewSize = size;
+                }
+
                 if (_data == null)
                     return;
 
@@ -729,9 +749,8 @@ namespace Robust.Client.WebView.Cef
                 //rect = new CefRectangle((int) screenCoords.X, (int) screenCoords.Y, (int)Math.Max(_control.Size.X, 1), (int)Math.Max(_control.Size.Y, 1));
 
                 // We do the max between size and 1 because it will LITERALLY CRASH WITHOUT AN ERROR otherwise.
-                rect = new CefRectangle(
-                    0, 0,
-                    (int)Math.Max(_control.Owner.Size.X, 1), (int)Math.Max(_control.Owner.Size.Y, 1));
+                var size = _control.ViewSize;
+                rect = new CefRectangle(0, 0, (int)Math.Max(size.X, 1), (int)Math.Max(size.Y, 1));
             }
 
             protected override bool GetScreenInfo(CefBrowser browser, CefScreenInfo screenInfo)
