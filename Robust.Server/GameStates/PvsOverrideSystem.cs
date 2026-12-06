@@ -98,6 +98,23 @@ public sealed partial class PvsOverrideSystem : SharedPvsOverrideSystem
 
         SessionOverrides.Remove(ev.Session);
         SessionForceSend.Remove(ev.Session);
+        SessionViews.Remove(ev.Session);
+    }
+
+    /// <summary>Offset and scale of the view of a session's attached entity</summary>
+    internal Dictionary<ICommonSession, (System.Numerics.Vector2 Offset, float Scale)> SessionViews = new();
+
+    /// <summary>
+    /// Moves and scales the PVS view of the session's attached entity, as <see cref="EyeComponent.Offset"/> and
+    /// <see cref="EyeComponent.PvsScale"/> do, on top of them (OpenDream: client.view and
+    /// client.pixel_x/y). An offset of zero and a scale of 1 remove it.
+    /// </summary>
+    public void SetSessionView(ICommonSession session, System.Numerics.Vector2 offset, float scale)
+    {
+        if (offset == System.Numerics.Vector2.Zero && Math.Abs(scale - 1f) < 0.001f)
+            SessionViews.Remove(session);
+        else if (session.Status != SessionStatus.Disconnected)
+            SessionViews[session] = (offset, scale);
     }
 
     public override void Shutdown()
