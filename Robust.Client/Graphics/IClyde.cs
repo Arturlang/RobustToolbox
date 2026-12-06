@@ -23,6 +23,12 @@ namespace Robust.Client.Graphics
         IClydeWindow MainWindow { get; }
         IRenderTarget MainWindowRenderTarget => MainWindow.RenderTarget;
 
+        /// <summary>
+        /// Debug (cvar display.gpu_stats): GPU time from here until the next render target change or section is
+        /// counted under this tag. Null ends the section. Does nothing when the stats are off.
+        /// </summary>
+        void GpuSection(string? tag) { }
+
         Vector2i ScreenSize { get; }
 
         bool IsFocused { get; }

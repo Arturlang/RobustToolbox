@@ -84,6 +84,8 @@ namespace Robust.Client.Graphics.Clyde
                 return;
             }
 
+            GpuStatsFrameBegin();
+
             foreach (var weak in _viewports.Values)
             {
                 if (weak.TryGetTarget(out var viewport) && viewport.AutomaticRender)
@@ -101,6 +103,7 @@ namespace Robust.Client.Graphics.Clyde
             }
 
             TakeScreenshot(ScreenshotType.Final);
+            GpuStatsFrameEnd();
 
             using (_prof.Group("Swap buffers"))
             {
@@ -607,7 +610,9 @@ namespace Robust.Client.Graphics.Clyde
             FlushRenderQueue();
 
             {
-                BindRenderTargetFull(RtToLoaded(rt));
+                var loadedRt = RtToLoaded(rt);
+                GpuStatsEnterTarget(loadedRt, clearColor is not null);
+                BindRenderTargetFull(loadedRt);
                 if (clearColor is not null)
                     ClearFramebuffer(ConvertClearFromSrgb(clearColor.Value));
 
@@ -620,6 +625,7 @@ namespace Robust.Client.Graphics.Clyde
                 a();
 
                 FlushRenderQueue();
+                GpuStatsExitTarget();
             }
 
             FenceRenderTarget(rt);

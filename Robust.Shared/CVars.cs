@@ -1168,6 +1168,12 @@ namespace Robust.Shared
             CVarDef.Create("display.max_fps", 0, CVar.ARCHIVE | CVar.CLIENTONLY);
 
         /// <summary>
+        /// Debug: log GPU counters and GPU time by render target ("GPUSTATS") every this many frames. 0 = off.
+        /// </summary>
+        public static readonly CVarDef<int> DisplayGpuStats =
+            CVarDef.Create("display.gpu_stats", 0, CVar.CLIENTONLY);
+
+        /// <summary>
         /// Window mode for the main game window. 0 = windowed, 1 = fullscreen.
         /// </summary>
         public static readonly CVarDef<int> DisplayWindowMode =

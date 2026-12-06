@@ -131,6 +131,7 @@ namespace Robust.Client.Graphics.Clyde
             var (pif, pf, pt) = PixelEnums<T>(srgb);
             GL.TexImage2D(TextureTarget.Texture2D, 0, pif, width, height, 0, pf, pt, (IntPtr) ptr);
             CheckGlError();
+            GpuStatsUploadBytes += (long) width * height * sizeof(T);
 
             if (sizeof(T) < 4)
             {
@@ -442,6 +443,7 @@ namespace Robust.Client.Graphics.Clyde
                     pf, pt,
                     (IntPtr) aPtr);
                 CheckGlError();
+                GpuStatsUploadBytes += (long) size.X * size.Y * sizeof(T);
             }
 
             if (sizeof(T) != 4)

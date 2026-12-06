@@ -65,6 +65,8 @@ namespace Robust.Client.Graphics.Clyde
         {
             DebugTools.Assert(size.X != 0);
             DebugTools.Assert(size.Y != 0);
+            GpuStatsRtNew++;
+            GpuStatsRtNewPx += (long) size.X * size.Y;
 
             // Cache currently bound framebuffers
             // so if somebody creates a framebuffer while drawing it won't ruin everything.
