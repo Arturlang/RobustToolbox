@@ -101,7 +101,7 @@ internal sealed partial class PvsSystem
 
             foreach (var eye in session.Viewers)
             {
-                GetVisibleChunks(eye, session.ChunkSet);
+                GetVisibleChunks(eye, session.ChunkSet, session.Session);
             }
         }
         DebugTools.Assert(_dirtyChunks.ToHashSet().Count == _dirtyChunks.Count);
@@ -112,9 +112,9 @@ internal sealed partial class PvsSystem
     /// Get the chunks visible to a single entity and add them to a player's set of visible chunks.
     /// </summary>
     private void GetVisibleChunks(Entity<TransformComponent, EyeComponent?> eye,
-        HashSet<PvsChunk> chunks)
+        HashSet<PvsChunk> chunks, ICommonSession? session = null)
     {
-        var (viewPos, range, mapUid) = CalcViewBounds(eye);
+        var (viewPos, range, mapUid) = CalcViewBounds(eye, session);
         if (mapUid is not {} map)
             return;
 

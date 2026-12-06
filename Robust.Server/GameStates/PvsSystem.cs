@@ -386,7 +386,8 @@ internal sealed partial class PvsSystem : EntitySystem
     }
 #endif
 
-    private (Vector2 worldPos, float range, EntityUid? map) CalcViewBounds(Entity<TransformComponent, EyeComponent?> eye)
+    private (Vector2 worldPos, float range, EntityUid? map) CalcViewBounds(Entity<TransformComponent, EyeComponent?> eye,
+        ICommonSession? session = null)
     {
         var size = _priorityViewSize;
         var worldPos = _transform.GetWorldPosition(eye.Comp1);
@@ -398,9 +399,25 @@ internal sealed partial class PvsSystem : EntitySystem
             size *= eye.Comp2.PvsScale;
         }
 
+        if (SessionView(session, eye.Owner) is var (offset, scale))
+        {
+            worldPos += offset;
+            size *= scale;
+        }
+
         size = Math.Max(size, 1);
 
         return (worldPos, size / 2f, eye.Comp1.MapUid);
+    }
+
+    /// <summary>The session view set by <see cref="PvsOverrideSystem.SetSessionView"/>, for its attached entity only</summary>
+    private (Vector2 Offset, float Scale)? SessionView(ICommonSession? session, EntityUid viewer)
+    {
+        if (session == null || session.AttachedEntity != viewer || _pvsOverride.SessionViews.Count == 0 ||
+            !_pvsOverride.SessionViews.TryGetValue(session, out var view))
+            return null;
+
+        return view;
     }
 
     private void CullDeletionHistoryUntil(GameTick tick)

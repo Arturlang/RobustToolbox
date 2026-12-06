@@ -89,8 +89,9 @@ internal sealed partial class PvsSystem
                 session.VisMask |= viewer.Comp2.VisibilityMask;
 
             var mapCoordinates = _transform.GetMapCoordinates(viewer.Owner, viewer.Comp1);
-            mapCoordinates = mapCoordinates.Offset(viewer.Comp2?.Offset ?? Vector2.Zero);
-            var scale = MathF.Max((viewer.Comp2?.PvsScale ?? 1), 0.1f);
+            var sessionView = SessionView(session.Session, viewer.Owner);
+            mapCoordinates = mapCoordinates.Offset((viewer.Comp2?.Offset ?? Vector2.Zero) + (sessionView?.Offset ?? Vector2.Zero));
+            var scale = MathF.Max((viewer.Comp2?.PvsScale ?? 1) * (sessionView?.Scale ?? 1), 0.1f);
             positions[i++] = (mapCoordinates, scale);
         }
 
