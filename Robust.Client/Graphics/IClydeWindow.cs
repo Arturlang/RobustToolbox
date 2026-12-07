@@ -89,6 +89,23 @@ namespace Robust.Client.Graphics
         /// True between <see cref="TextInputStart"/> and <see cref="TextInputStop"/>: the OS sends typed text.
         /// </summary>
         bool TextInputActive => false;
+
+        /// <summary>
+        /// Adds an entry to the window's system menu (Windows: the menu of a right click on the title bar, Alt+Space).
+        /// The action runs on the main thread when the user picks the entry. False where the OS has no such menu.
+        /// </summary>
+        bool AddSystemMenuItem(string text, Action onSelected) => false;
+
+        /// <summary>
+        /// Test: the texts of the system menu entries, as the OS has them (empty where there is no such menu).
+        /// </summary>
+        string[] TestSystemMenuItems() => Array.Empty<string>();
+
+        /// <summary>
+        /// Test: sends the OS message of a pick of the entry with this text (Windows: WM_SYSCOMMAND to the window),
+        /// with no mouse. False when the entry is not there.
+        /// </summary>
+        bool TestSystemMenuSelect(string text) => false;
     }
 
     internal enum WindowProgressState : byte
