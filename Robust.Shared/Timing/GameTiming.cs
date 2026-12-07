@@ -51,6 +51,12 @@ namespace Robust.Shared.Timing
         // on timing
         public (TimeSpan, GameTick) TimeBase { get; set; } = (TimeSpan.Zero, GameTick.First);
 
+        /// <inheritdoc />
+        public bool MonotonicFrameTime { get; set; }
+
+        // The highest CurTime given outside the simulation (MonotonicFrameTime)
+        private TimeSpan _frameTimeFloor;
+
         /// <summary>
         ///     The current synchronized uptime of the simulation. Use this for in-game timing. This can be rewound for
         ///     prediction, and is affected by Paused and TimeScale.
@@ -72,8 +78,28 @@ namespace Robust.Shared.Timing
 
                 if (!InSimulation) // rendering can draw frames between ticks
                 {
-                    DebugTools.Assert(0 <= (time + TickRemainder).TotalSeconds);
-                    return time + TickRemainder;
+                    // The remainder is real time, a part of the adjusted tick period; a tick adds TickPeriod. Scale
+                    // it to TickPeriod, else CurTime went back at each tick while the client ran slow (ratio < 0).
+                    var remainder = TickRemainder;
+                    var ratio = MathHelper.Clamp(TickTimingAdjustment, -0.99f, 0.99f);
+                    if (ratio != 0)
+                        remainder /= 1 - ratio;
+
+                    DebugTools.Assert(0 <= (time + remainder).TotalSeconds);
+                    var frameTime = time + remainder;
+                    if (!MonotonicFrameTime)
+                        return frameTime;
+
+                    // A client with no prediction: a tick with no state moved CurTick on, and the late state set it
+                    // back. Hold the time at its highest until it goes on. A step back of more than two ticks is
+                    // taken: after a stall of states, a hold as long as the stall stopped all animations and showed
+                    // new ones already ended; a much larger step back is a new time line (a new server).
+                    var floor = _frameTimeFloor;
+                    if (frameTime < floor && floor - frameTime <= TickPeriod * 2)
+                        return floor;
+
+                    _frameTimeFloor = frameTime;
+                    return frameTime;
                 }
 
                 DebugTools.Assert(0 <= time.TotalSeconds);
@@ -232,6 +258,7 @@ namespace Robust.Shared.Timing
         {
             TimeBase = timeBase;
             CurTick = GameTick.First;
+            _frameTimeFloor = TimeSpan.Zero;
             TickRemainder = TimeSpan.Zero;
             Paused = true;
         }
