@@ -206,6 +206,13 @@ namespace Robust.Shared
             CVarDef.Create("net.interp", true, CVar.ARCHIVE | CVar.CLIENT | CVar.REPLICATED);
 
         /// <summary>
+        /// Client: CurTime outside the simulation (frames) never goes back (IGameTiming.MonotonicFrameTime). With
+        /// prediction off, a tick with no game state moves CurTick on and the late state sets it back.
+        /// </summary>
+        public static readonly CVarDef<bool> NetMonotonicFrameTime =
+            CVarDef.Create("net.monotonic_frame_time", false, CVar.CLIENTONLY);
+
+        /// <summary>
         /// The target number of game states to keep buffered up to smooth out network inconsistency.
         /// </summary>
         public static readonly CVarDef<int> NetBufferSize =

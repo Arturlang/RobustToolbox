@@ -17,6 +17,13 @@ namespace Robust.Shared.Timing
         bool InSimulation { get; set; }
 
         /// <summary>
+        /// CurTime outside the simulation (frames) does not go back by two ticks or less: it stays at its highest
+        /// value until the game time passes it. For a client with no prediction, where a late game state sets CurTick
+        /// back by the tick that ran without it. A larger step back (after a stall of states, a new server) is taken.
+        /// </summary>
+        bool MonotonicFrameTime { get; set; }
+
+        /// <summary>
         ///     Is the simulation currently paused?
         /// </summary>
         /// <remarks>

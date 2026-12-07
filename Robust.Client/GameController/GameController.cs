@@ -315,6 +315,8 @@ namespace Robust.Client
                 }
             };
 
+            _configurationManager.OnValueChanged(CVars.NetMonotonicFrameTime, v => _gameTiming.MonotonicFrameTime = v,
+                invokeImmediately: true);
             _configurationManager.OnValueChanged(CVars.DisplayMaxFPS, _ => UpdateVsyncConfig());
             _configurationManager.OnValueChanged(CVars.DisplayCappedLoopFps, _ => UpdateVsyncConfig());
             _configurationManager.OnValueChanged(CVars.DisplayVSync, _ => UpdateVsyncConfig(), invokeImmediately: true);
