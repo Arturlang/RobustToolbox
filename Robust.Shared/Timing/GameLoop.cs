@@ -38,6 +38,12 @@ namespace Robust.Shared.Timing
         TimeSpan LimitMinFrameTime { get; set; }
 
         /// <summary>
+        /// Minimum time between two Render calls. Input, ticks and Update run on every pass of the loop; Render only
+        /// when this time has passed. Zero: Render on every pass. Use with <see cref="Timing.SleepMode.Limit"/>.
+        /// </summary>
+        TimeSpan RenderMinFrameTime { get; set; }
+
+        /// <summary>
         ///     The method currently being used to limit the Update rate.
         /// </summary>
         SleepMode SleepMode { get; set; }
@@ -92,6 +98,14 @@ namespace Robust.Shared.Timing
 
         public TimeSpan LimitMinFrameTime { get; set; }
 
+        public TimeSpan RenderMinFrameTime { get; set; }
+
+        // When the next Render is due, on a fixed grid of RenderMinFrameTime
+        private TimeSpan _nextRender;
+
+        // A pass that wakes this little before the due time still renders
+        private static readonly TimeSpan RenderEarlySlack = TimeSpan.FromMilliseconds(0.5);
+
         /// <summary>
         ///     If true and the same event causes an event 10 times in a row, the game loop will shut itself down.
         /// </summary>
@@ -131,6 +145,30 @@ namespace Robust.Shared.Timing
             _sawmill = sawmill;
 
             _precisionSleep = options.Precise ? PrecisionSleep.Create() : new PrecisionSleepUniversal();
+        }
+
+        /// <summary>
+        /// True when this pass must call Render. With <see cref="RenderMinFrameTime"/> set, renders keep to a fixed
+        /// grid, so the average rate is exact.
+        /// </summary>
+        private bool RenderDue()
+        {
+            var period = RenderMinFrameTime;
+            if (period <= TimeSpan.Zero)
+                return true;
+
+            var now = _timing.RealTime;
+            if (_nextRender - now > period)
+                _nextRender = now; // The cap went up: do not wait the old, longer time
+
+            if (now + RenderEarlySlack < _nextRender)
+                return false;
+
+            _nextRender += period;
+            if (_nextRender <= now)
+                _nextRender = now + period; // A long pass: start a new grid, do not catch up
+
+            return true;
         }
 
         /// <summary>
@@ -306,21 +344,24 @@ namespace Robust.Shared.Timing
                 GameLoopEventSource.Log.UpdateStop();
 
                 // render the simulation
-#if EXCEPTION_TOLERANCE
-                try
-#endif
+                if (RenderDue())
                 {
-                    using (_prof.Frame("Render"))
+#if EXCEPTION_TOLERANCE
+                    try
+#endif
                     {
-                        Render?.Invoke(this, realFrameEvent);
+                        using (_prof.Frame("Render"))
+                        {
+                            Render?.Invoke(this, realFrameEvent);
+                        }
                     }
-                }
 #if EXCEPTION_TOLERANCE
-                catch (Exception exp)
-                {
-                    _runtimeLog.LogException(exp, "GameLoop Render");
-                }
+                    catch (Exception exp)
+                    {
+                        _runtimeLog.LogException(exp, "GameLoop Render");
+                    }
 #endif
+                }
 
                 {
                     using var gc = _prof.Group("GC Overview");
@@ -357,6 +398,18 @@ namespace Robust.Shared.Timing
 
                         if (timeToSleep.Ticks > 0)
                             _precisionSleep.Sleep(timeToSleep);
+
+                        break;
+
+                    case SleepMode.Limit when RenderMinFrameTime > TimeSpan.Zero:
+                        // Wake for the next pass or the next render, the earlier one
+                        var wake = _timing.FrameStartTime + LimitMinFrameTime;
+                        if (_nextRender < wake)
+                            wake = _nextRender;
+
+                        var sleepTime = wake - _timing.RealTime;
+                        if (sleepTime.Ticks > 0)
+                            _precisionSleep.Sleep(sleepTime);
 
                         break;
 

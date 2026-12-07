@@ -316,6 +316,7 @@ namespace Robust.Client
             };
 
             _configurationManager.OnValueChanged(CVars.DisplayMaxFPS, _ => UpdateVsyncConfig());
+            _configurationManager.OnValueChanged(CVars.DisplayCappedLoopFps, _ => UpdateVsyncConfig());
             _configurationManager.OnValueChanged(CVars.DisplayVSync, _ => UpdateVsyncConfig(), invokeImmediately: true);
 
             _clyde.Ready();
@@ -800,11 +801,16 @@ namespace Robust.Client
             if (_mainLoop == null)
                 return;
 
+            _mainLoop.RenderMinFrameTime = TimeSpan.Zero;
             if (_contentMaxFps > 0)
             {
-                // Sleeping to the cap also keeps vsync from spinning a core in the driver's swap wait
+                // Sleeping to the cap also keeps vsync from spinning a core in the driver's swap wait.
+                // The cap is for drawing only: below the loop rate the loop runs on and skips Render.
+                var loopFps = Math.Clamp(_configurationManager.GetCVar(CVars.DisplayCappedLoopFps), 1, 10_000);
                 _mainLoop.SleepMode = SleepMode.Limit;
-                _mainLoop.LimitMinFrameTime = TimeSpan.FromSeconds(1.0 / _contentMaxFps);
+                _mainLoop.LimitMinFrameTime = TimeSpan.FromSeconds(1.0 / Math.Max(_contentMaxFps, loopFps));
+                if (_contentMaxFps < loopFps)
+                    _mainLoop.RenderMinFrameTime = TimeSpan.FromSeconds(1.0 / _contentMaxFps);
             }
             else if (vsync || maxFps == 0)
             {
