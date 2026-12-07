@@ -394,6 +394,7 @@ namespace Robust.Client.Graphics.Clyde
         {
             _windowing?.ProcessEvents();
             DispatchEvents();
+            RunSystemMenuPicks();
         }
 
         private void SwapAllBuffers()
@@ -428,6 +429,11 @@ namespace Robust.Client.Graphics.Clyde
         void IClipboardManager.SetText(string text)
         {
             _windowing?.ClipboardSetText(_mainWindow!, text);
+        }
+
+        bool IClipboardManager.SetFiles(string[] paths, byte[]? png)
+        {
+            return ClipboardSetFiles(paths, png);
         }
 
         public IEnumerable<IClydeMonitor> EnumerateMonitors()
@@ -637,6 +643,10 @@ namespace Robust.Client.Graphics.Clyde
             }
 
             public nint? WindowsHWnd => _clyde._windowing!.WindowGetWin32Window(Reg);
+
+            public bool AddSystemMenuItem(string text, Action onSelected) => _clyde.SystemMenuAdd(Reg, text, onSelected);
+            public string[] TestSystemMenuItems() => _clyde.SystemMenuItems(Reg);
+            public bool TestSystemMenuSelect(string text) => _clyde.SystemMenuSelect(Reg, text);
         }
 
         private sealed class MonitorHandle : IClydeMonitor

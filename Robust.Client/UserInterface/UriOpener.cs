@@ -70,7 +70,8 @@ namespace Robust.Client.UserInterface
     {
         protected override void DoOpen(Uri uri)
         {
-            Process.Start(new ProcessStartInfo(uri.ToString()) {UseShellExecute = true});
+            // AbsoluteUri keeps the escapes: ToString() unescapes them, and a query with %0A or %26 then breaks
+            Process.Start(new ProcessStartInfo(uri.AbsoluteUri) {UseShellExecute = true});
         }
     }
 

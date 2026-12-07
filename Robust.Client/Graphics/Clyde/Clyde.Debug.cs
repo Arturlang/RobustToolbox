@@ -4,6 +4,11 @@ namespace Robust.Client.Graphics.Clyde
     {
         private readonly ClydeDebugStats _debugStats = new();
 
+        public string SystemDescription => DebugInfo is not ClydeDebugInfo info
+            ? System.Runtime.InteropServices.RuntimeInformation.OSDescription
+            : $"{info.Renderer}; {info.VersionString}; {info.WindowingApi}; " +
+              System.Runtime.InteropServices.RuntimeInformation.OSDescription;
+
         private sealed record ClydeDebugInfo(
             OpenGLVersion OpenGLVersion,
             string Renderer,

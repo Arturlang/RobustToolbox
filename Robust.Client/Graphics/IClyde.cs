@@ -29,6 +29,12 @@ namespace Robust.Client.Graphics
         /// </summary>
         void GpuSection(string? tag) { }
 
+        /// <summary>
+        /// GPU, OpenGL version, windowing API and OS name with version, in one line (for bug reports).
+        /// No user or machine names.
+        /// </summary>
+        string SystemDescription => string.Empty;
+
         Vector2i ScreenSize { get; }
 
         bool IsFocused { get; }
