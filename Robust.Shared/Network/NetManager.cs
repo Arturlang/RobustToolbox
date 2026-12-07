@@ -1309,6 +1309,17 @@ namespace Robust.Shared.Network
                     text.Append(kind).Append('\t').Append(count).Append('\t').Append(bytes).Append('\n');
             }
 
+            // Messages that wait for room in a reliable window, now (most of one connection): a link that cannot
+            // take what is sent has this grow
+            var queued = 0;
+            foreach (var peer in _netPeers)
+            {
+                foreach (var connection in peer.Peer.Connections)
+                    queued = Math.Max(queued, connection.Statistics.QueuedMessages);
+            }
+
+            text.Append("@queued\t").Append(queued).Append("\t0\n");
+
             try
             {
                 System.IO.File.WriteAllText(_sendStatsPath, text.ToString());
