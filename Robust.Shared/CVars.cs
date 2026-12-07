@@ -942,6 +942,19 @@ namespace Robust.Shared
             CVarDef.Create("log.enabled", true, CVar.ARCHIVE | CVar.SERVERONLY);
 
         /// <summary>
+        /// Write the client log to disk: logs/client.log in the user data folder (logs/client.prev.log holds the
+        /// one before). The same lines as the console.
+        /// </summary>
+        public static readonly CVarDef<bool> LogClientFile =
+            CVarDef.Create("log.client_file", true, CVar.CLIENTONLY);
+
+        /// <summary>
+        /// Folder for the client log file. Empty: "logs" in the user data folder.
+        /// </summary>
+        public static readonly CVarDef<string> LogClientFileDir =
+            CVarDef.Create("log.client_file_dir", "", CVar.CLIENTONLY);
+
+        /// <summary>
         /// Path to put log files in if log writing is enabled.
         /// </summary>
         public static readonly CVarDef<string> LogPath =

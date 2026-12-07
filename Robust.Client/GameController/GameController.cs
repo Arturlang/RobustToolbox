@@ -11,6 +11,7 @@ using Robust.Client.GameObjects;
 using Robust.Client.GameStates;
 using Robust.Client.Graphics;
 using Robust.Client.Input;
+using Robust.Client.Log;
 using Robust.Client.Network.Transfer;
 using Robust.Client.Placement;
 using Robust.Client.Replays.Loading;
@@ -431,6 +432,18 @@ namespace Robust.Client
             ProfileOptSetup.Setup(_configurationManager);
 
             _prof.Initialize();
+
+            if (Options.LoadConfigAndUserData && _configurationManager.GetCVar(CVars.LogClientFile))
+            {
+                var logDir = _configurationManager.GetCVar(CVars.LogClientFileDir);
+                var fileLog = new ClientFileLogHandler(logDir != "" ? logDir : Path.Combine(userDataDir, "logs"));
+                if (fileLog.Path != null)
+                {
+                    _logManager.RootSawmill.AddHandler(fileLog);
+                    AppDomain.CurrentDomain.ProcessExit += (_, _) => fileLog.Dispose();
+                    _logManager.RootSawmill.Info($"Client log file: {fileLog.Path}");
+                }
+            }
 
             _resManager.Initialize(Options.LoadConfigAndUserData ? userDataDir : null, hideUserDataDir: true);
 
