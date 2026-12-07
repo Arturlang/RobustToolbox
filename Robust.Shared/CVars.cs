@@ -1168,6 +1168,13 @@ namespace Robust.Shared
             CVarDef.Create("display.max_fps", 0, CVar.ARCHIVE | CVar.CLIENTONLY);
 
         /// <summary>
+        /// While content caps the frame rate (IGameController.ContentMaxFps) below this, the main loop still runs
+        /// this many times a second (network, input, audio, web views, frame updates); only drawing keeps to the cap.
+        /// </summary>
+        public static readonly CVarDef<int> DisplayCappedLoopFps =
+            CVarDef.Create("display.capped_loop_fps", 120, CVar.CLIENTONLY);
+
+        /// <summary>
         /// Debug: log GPU counters and GPU time by render target ("GPUSTATS") every this many frames. 0 = off.
         /// </summary>
         public static readonly CVarDef<int> DisplayGpuStats =

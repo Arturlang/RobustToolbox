@@ -14,7 +14,8 @@ public interface IGameController
     /// <summary>
     ///     A frame rate cap set by content, e.g. a game asking for a client frame rate. Applies even with vsync on,
     ///     and takes precedence over <see cref="CVars.DisplayMaxFPS"/> without touching the user's setting.
-    ///     0 for no content cap.
+    ///     0 for no content cap. It limits drawn frames only: below <see cref="CVars.DisplayCappedLoopFps"/> the main
+    ///     loop (network, input, audio, frame updates) runs at that rate.
     /// </summary>
     int ContentMaxFps { get; set; }
 
