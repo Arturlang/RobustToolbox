@@ -206,8 +206,18 @@ namespace Robust.Shared.Network
                     var name = origName;
                     var iterations = 1;
 
-                    while (_assignedUsernames.ContainsKey(name))
+                    while (_assignedUsernames.TryGetValue(name, out var holder))
                     {
+                        // The same name from the same address is that player again (a restarted client, a lost
+                        // connection the server has not seen yet): keep the name, so the same user ID, and the old
+                        // connection is kicked below (as BYOND gives the key to the new connection). Before, the
+                        // player joined as name_2 with a new user and waited for the timeout to get back.
+                        // Only with a callback that gives a name the same user ID each time.
+                        if (AssignUserIdCallback != null &&
+                            holder.RemoteEndPoint.Address.Equals(connection.RemoteEndPoint.Address))
+                            break;
+
+
                         // This is shit but I don't care.
                         name = $"{origName}_{++iterations}";
                     }
