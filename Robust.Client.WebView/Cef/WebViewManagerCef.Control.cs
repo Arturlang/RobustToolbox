@@ -364,8 +364,11 @@ namespace Robust.Client.WebView.Cef
                     {
                         host.SendKeyEvent(new CefKeyEvent
                         {
+                            // Windows gives WM_CHAR 13 for Return (8 is backspace)
                             EventType = CefKeyEventType.Char,
-                            WindowsKeyCode = '\b',
+                            WindowsKeyCode = '\r',
+                            Character = '\r',
+                            UnmodifiedCharacter = '\r',
                             NativeKeyCode = lParam,
                             Modifiers = modifiers
                         });
