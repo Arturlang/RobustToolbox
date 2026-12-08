@@ -34,6 +34,14 @@ public static class WCVars
     public static readonly CVarDef<int> WebSizeRepaintMs =
         CVarDef.Create("web.size_repaint_ms", 100, CVar.CLIENTONLY);
 
+    /// <summary>
+    /// Comma-separated page origins (e.g. <c>http://127.0.0.1</c>) that may reach the local network and loopback
+    /// without a prompt. Chromium asks a permission for this (Local Network Access); CEF shows no prompt, so the
+    /// request waits until the page is closed. Other origins stay blocked.
+    /// </summary>
+    public static readonly CVarDef<string> WebLocalNetworkOrigins =
+        CVarDef.Create("web.local_network_origins", "", CVar.CLIENTONLY);
+
 #if TOOLS
     private const int DefaultRemoteDebugPort = 9222;
 #else

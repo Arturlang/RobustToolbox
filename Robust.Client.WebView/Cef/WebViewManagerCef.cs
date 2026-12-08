@@ -35,9 +35,15 @@ namespace Robust.Client.WebView.Cef
 
         private ISawmill _sawmill = default!;
 
+        /// <summary>See <see cref="WCVars.WebLocalNetworkOrigins"/>. Read on CEF threads.</summary>
+        internal static volatile string[] LocalNetworkOrigins = Array.Empty<string>();
+
         public void Initialize()
         {
             _sawmill = _logManager.GetSawmill("web.cef");
+
+            _cfg.OnValueChanged(WCVars.WebLocalNetworkOrigins, v => LocalNetworkOrigins = v.Split(',',
+                StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), true);
 
             _consoleHost.RegisterCommand(
                 "flushcookies",

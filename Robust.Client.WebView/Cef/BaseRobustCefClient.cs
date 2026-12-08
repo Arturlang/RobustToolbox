@@ -1,4 +1,5 @@
-﻿using Xilium.CefGlue;
+﻿using System;
+using Xilium.CefGlue;
 
 namespace Robust.Client.WebView.Cef;
 
@@ -53,6 +54,29 @@ internal abstract class BaseRobustCefClient : CefClient
             callback.Cancel();
 
             return true;
+        }
+
+        // Local Network Access: LOCAL_NETWORK_ACCESS, LOCAL_NETWORK, LOOPBACK_NETWORK (1 << 25..27, newer than our
+        // CefGlue enum). Given only to origins in web.local_network_origins.
+        private const CefPermissionRequestTypes LocalNetworkTypes = (CefPermissionRequestTypes)(7 << 25);
+
+        protected override bool OnShowPermissionPrompt(CefBrowser browser, ulong promptId, string requestingOrigin,
+            CefPermissionRequestTypes requestedPermissions, CefPermissionPromptCallback callback)
+        {
+            if (requestedPermissions == 0 || (requestedPermissions & ~LocalNetworkTypes) != 0)
+                return false;
+
+            var origin = requestingOrigin.TrimEnd('/');
+            foreach (var allowed in WebViewManagerCef.LocalNetworkOrigins)
+            {
+                if (!string.Equals(origin, allowed.TrimEnd('/'), StringComparison.OrdinalIgnoreCase))
+                    continue;
+
+                callback.Continue(CefPermissionRequestResult.Accept);
+                return true;
+            }
+
+            return false;
         }
     }
 
