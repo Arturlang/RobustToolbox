@@ -21,8 +21,22 @@ namespace Robust.Client.Graphics
         /// <param name="postscriptName">The postscript name of the font to load.</param>
         IFontFaceHandle LoadWithPostscriptName(IFontMemoryHandle memory, string postscriptName);
         /// <param name="fullHinting">Hint TrueType outlines in x and y (FreeType interpreter 35), as Windows GDI.</param>
-        IFontInstanceHandle MakeInstance(IFontFaceHandle handle, int size, bool fullHinting = false);
+        IFontInstanceHandle MakeInstance(IFontFaceHandle handle, int size, bool fullHinting = false,
+            FontSynthesis synthesis = FontSynthesis.None);
         void SetFontDpi(uint fontDpi);
+    }
+
+    /// <summary>
+    ///     Bold and italic made from a face that has no such variant, as Windows GDI makes them.
+    /// </summary>
+    [Flags]
+    public enum FontSynthesis : byte
+    {
+        None = 0,
+        /// The outline 1 px wider to the right, the advance 1 px more.
+        Bold = 1,
+        /// The outline sheared 1/3 px to the right for each pixel above the baseline. The advance does not change.
+        Oblique = 2,
     }
 
     internal interface IFontFaceHandle

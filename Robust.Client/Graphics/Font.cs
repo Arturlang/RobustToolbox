@@ -149,6 +149,14 @@ namespace Robust.Client.Graphics
             Handle = IoCManager.Resolve<IFontManagerInternal>().MakeInstance(res.FontFaceHandle, size, fullHinting);
         }
 
+        /// <param name="synthesis">Bold or oblique made from this face, for a face with no such variant.</param>
+        public VectorFont(FontResource res, int size, bool fullHinting, FontSynthesis synthesis)
+        {
+            Size = size;
+            Handle = IoCManager.Resolve<IFontManagerInternal>()
+                .MakeInstance(res.FontFaceHandle, size, fullHinting, synthesis);
+        }
+
         internal VectorFont(IFontInstanceHandle handle, int size)
         {
             Size = size;
