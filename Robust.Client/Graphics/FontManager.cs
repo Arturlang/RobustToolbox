@@ -31,8 +31,11 @@ namespace Robust.Client.Graphics
         // TrueType interpreter 35: hints in x and y, as Windows GDI. Made when a font first asks for it.
         private Library? _fullHintingLibrary;
 
-        private readonly Dictionary<(FontFaceHandle, int fontSize, bool fullHinting), FontInstanceHandle> _loadedInstances =
-            new();
+        private readonly Dictionary<(FontFaceHandle, int fontSize, bool fullHinting, FontSynthesis synthesis), FontInstanceHandle>
+            _loadedInstances = new();
+
+        // GDI's simulated italic: x += y / 3, in 16.16
+        private static readonly FTMatrix ObliqueMatrix = new(0x10000, 0x5555, 0, 0x10000);
 
         public FontManager(IClyde clyde, ILogManager logManager)
         {
@@ -101,18 +104,42 @@ namespace Robust.Client.Graphics
             _baseFontDpi = fontDpi;
         }
 
-        public IFontInstanceHandle MakeInstance(IFontFaceHandle handle, int size, bool fullHinting = false)
+        public IFontInstanceHandle MakeInstance(IFontFaceHandle handle, int size, bool fullHinting = false,
+            FontSynthesis synthesis = FontSynthesis.None)
         {
             var fontFaceHandle = (FontFaceHandle) handle;
-            if (_loadedInstances.TryGetValue((fontFaceHandle, size, fullHinting), out var instance))
+            if (_loadedInstances.TryGetValue((fontFaceHandle, size, fullHinting, synthesis), out var instance))
             {
                 return instance;
             }
 
-            instance = new FontInstanceHandle(this, size, fontFaceHandle, fullHinting);
+            instance = new FontInstanceHandle(this, size, fontFaceHandle, fullHinting, synthesis);
 
-            _loadedInstances.Add((fontFaceHandle, size, fullHinting), instance);
+            _loadedInstances.Add((fontFaceHandle, size, fullHinting, synthesis), instance);
             return instance;
+        }
+
+        /// Makes the glyph in the slot bold and/or oblique, as GDI does for a face with no such variant:
+        /// emboldened first, then sheared. Returns the extra advance in 26.6.
+        private static int Synthesize(FontInstanceHandle instance, GlyphSlot slot)
+        {
+            var synthesis = instance.Synthesis;
+            if (synthesis == FontSynthesis.None || slot.Format != GlyphFormat.Outline)
+                return 0;
+
+            var outline = slot.Outline;
+            var extra = 0;
+            if ((synthesis & FontSynthesis.Bold) != 0)
+            {
+                // 1 px wider, the left edge kept
+                outline.EmboldenXY(64, 0);
+                extra = 64;
+            }
+
+            if ((synthesis & FontSynthesis.Oblique) != 0)
+                outline.Transform(ObliqueMatrix);
+
+            return extra;
         }
 
         public void ClearFontCache()
@@ -149,16 +176,29 @@ namespace Robust.Client.Graphics
             var face = instance.Face;
             face.SetCharSize(0, instance.Size, 0, (uint) (_baseFontDpi * scale));
             face.LoadGlyph(glyph, LoadFlags.Default, LoadTarget.Normal);
+            var extraAdvance = Synthesize(instance, face.Glyph);
             face.Glyph.RenderGlyph(RenderMode.Normal);
 
             var glyphMetrics = face.Glyph.Metrics;
-            info.Metrics = new CharMetrics(glyphMetrics.HorizontalBearingX.ToInt32(),
-                glyphMetrics.HorizontalBearingY.ToInt32(),
-                glyphMetrics.HorizontalAdvance.ToInt32(),
-                glyphMetrics.Width.ToInt32(),
-                glyphMetrics.Height.ToInt32());
-
             using var bitmap = face.Glyph.Bitmap;
+            if (instance.Synthesis == FontSynthesis.None)
+            {
+                info.Metrics = new CharMetrics(glyphMetrics.HorizontalBearingX.ToInt32(),
+                    glyphMetrics.HorizontalBearingY.ToInt32(),
+                    glyphMetrics.HorizontalAdvance.ToInt32(),
+                    glyphMetrics.Width.ToInt32(),
+                    glyphMetrics.Height.ToInt32());
+            }
+            else
+            {
+                // The slot metrics are of the outline before the change: take the box of the bitmap
+                info.Metrics = new CharMetrics(face.Glyph.BitmapLeft,
+                    face.Glyph.BitmapTop,
+                    (glyphMetrics.HorizontalAdvance.Value + extraAdvance) >> 6,
+                    bitmap.Width,
+                    bitmap.Rows);
+            }
+
             info.Texture = CacheBitmap(instance, scaled, scale, bitmap);
 
             scaled.GlyphInfos.Add(glyph, info);
@@ -178,6 +218,7 @@ namespace Robust.Client.Graphics
             var face = instance.Face;
             face.SetCharSize(0, instance.Size, 0, (uint) (_baseFontDpi * scale));
             face.LoadGlyph(glyph, LoadFlags.Default, LoadTarget.Normal);
+            Synthesize(instance, face.Glyph);
 
             using var sourceGlyph = face.Glyph.GetGlyph();
             var stroker = scaled.Stroker;
@@ -340,6 +381,7 @@ namespace Robust.Client.Graphics
             public FontFaceHandle FaceHandle { get; }
             public int Size { get; }
             public bool FullHinting { get; }
+            public FontSynthesis Synthesis { get; }
             private readonly Dictionary<float, ScaledFontData> _scaledData = new();
             private readonly FontManager _fontManager;
             public readonly Dictionary<Rune, uint> GlyphMap;
@@ -347,13 +389,15 @@ namespace Robust.Client.Graphics
             /// The FreeType face that draws this instance.
             public Face Face => FullHinting ? FaceHandle.GetFullHintingFace(_fontManager) : FaceHandle.Face;
 
-            public FontInstanceHandle(FontManager fontManager, int size, FontFaceHandle faceHandle, bool fullHinting)
+            public FontInstanceHandle(FontManager fontManager, int size, FontFaceHandle faceHandle, bool fullHinting,
+                FontSynthesis synthesis)
             {
                 GlyphMap = new Dictionary<Rune, uint>();
                 _fontManager = fontManager;
                 Size = size;
                 FaceHandle = faceHandle;
                 FullHinting = fullHinting;
+                Synthesis = synthesis;
             }
 
             public void ClearSizeData()
