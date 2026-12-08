@@ -28,7 +28,10 @@ namespace Robust.Client.Graphics
 
         private readonly Library _library;
 
-        private readonly Dictionary<(FontFaceHandle, int fontSize), FontInstanceHandle> _loadedInstances =
+        // TrueType interpreter 35: hints in x and y, as Windows GDI. Made when a font first asks for it.
+        private Library? _fullHintingLibrary;
+
+        private readonly Dictionary<(FontFaceHandle, int fontSize, bool fullHinting), FontInstanceHandle> _loadedInstances =
             new();
 
         public FontManager(IClyde clyde, ILogManager logManager)
@@ -49,7 +52,7 @@ namespace Robust.Client.Graphics
         public IFontFaceHandle Load(IFontMemoryHandle memory, int index = 0)
         {
             var face = FaceLoad(memory, index);
-            var handle = new FontFaceHandle(face, memory);
+            var handle = new FontFaceHandle(face, memory, index);
             return handle;
         }
 
@@ -63,22 +66,34 @@ namespace Robust.Client.Graphics
                 numFaces = face.FaceCount;
 
                 if (face.GetPostscriptName() == postscriptName)
-                    return new FontFaceHandle(face, memory);
+                    return new FontFaceHandle(face, memory, i);
 
                 face.Dispose();
             }
 
             // Fallback, load SOMETHING.
             _sawmill.Warning($"Failed to load correct font via postscript name! {postscriptName}");
-            return new FontFaceHandle(FaceLoad(memory, 0), memory);
+            return new FontFaceHandle(FaceLoad(memory, 0), memory, 0);
         }
 
-        private unsafe Face FaceLoad(IFontMemoryHandle memory, int index)
+        private unsafe Face FaceLoad(IFontMemoryHandle memory, int index, Library? library = null)
         {
-            return new Face(_library,
+            return new Face(library ?? _library,
                 (nint)memory.GetData(),
                 checked((int)memory.GetDataSize()),
                 index);
+        }
+
+        private Face FullHintingFaceLoad(IFontMemoryHandle memory, int index)
+        {
+            if (_fullHintingLibrary == null)
+            {
+                _fullHintingLibrary = new Library();
+                var version = 35u;
+                _fullHintingLibrary.PropertySet("truetype", "interpreter-version", ref version);
+            }
+
+            return FaceLoad(memory, index, _fullHintingLibrary);
         }
 
         void IFontManagerInternal.SetFontDpi(uint fontDpi)
@@ -86,17 +101,17 @@ namespace Robust.Client.Graphics
             _baseFontDpi = fontDpi;
         }
 
-        public IFontInstanceHandle MakeInstance(IFontFaceHandle handle, int size)
+        public IFontInstanceHandle MakeInstance(IFontFaceHandle handle, int size, bool fullHinting = false)
         {
             var fontFaceHandle = (FontFaceHandle) handle;
-            if (_loadedInstances.TryGetValue((fontFaceHandle, size), out var instance))
+            if (_loadedInstances.TryGetValue((fontFaceHandle, size, fullHinting), out var instance))
             {
                 return instance;
             }
 
-            instance = new FontInstanceHandle(this, size, fontFaceHandle);
+            instance = new FontInstanceHandle(this, size, fontFaceHandle, fullHinting);
 
-            _loadedInstances.Add((fontFaceHandle, size), instance);
+            _loadedInstances.Add((fontFaceHandle, size, fullHinting), instance);
             return instance;
         }
 
@@ -110,7 +125,7 @@ namespace Robust.Client.Graphics
 
         private ScaledFontData _generateScaledDatum(FontInstanceHandle instance, float scale)
         {
-            var ftFace = instance.FaceHandle.Face;
+            var ftFace = instance.Face;
             ftFace.SetCharSize(0, instance.Size, 0, (uint) (_baseFontDpi * scale));
 
             var ascent = ftFace.Size.Metrics.Ascender.ToInt32();
@@ -131,7 +146,7 @@ namespace Robust.Client.Graphics
 
             info = new GlyphInfo();
 
-            var face = instance.FaceHandle.Face;
+            var face = instance.Face;
             face.SetCharSize(0, instance.Size, 0, (uint) (_baseFontDpi * scale));
             face.LoadGlyph(glyph, LoadFlags.Default, LoadTarget.Normal);
             face.Glyph.RenderGlyph(RenderMode.Normal);
@@ -160,7 +175,7 @@ namespace Robust.Client.Graphics
             if (scaled.OutlinedGlyphInfos.TryGetValue((glyph, radius), out var info))
                 return info;
 
-            var face = instance.FaceHandle.Face;
+            var face = instance.Face;
             face.SetCharSize(0, instance.Size, 0, (uint) (_baseFontDpi * scale));
             face.LoadGlyph(glyph, LoadFlags.Default, LoadTarget.Normal);
 
@@ -262,7 +277,7 @@ namespace Robust.Client.Graphics
 
             OwnedTexture GenSheet()
             {
-                var face = instance.FaceHandle.Face;
+                var face = instance.Face;
                 var texture = _clyde.CreateBlankTexture<A8>((SheetWidth, SheetHeight),
                     $"font-{face.FamilyName}-{instance.Size}-{(uint) (_baseFontDpi * scale)}-sheet{scaled.AtlasTextures.Count}");
                 scaled.AtlasTextures.Add(texture);
@@ -301,12 +316,21 @@ namespace Robust.Client.Graphics
         {
             // Keep this alive to avoid it being GC'd.
             private readonly IFontMemoryHandle _memoryHandle;
+            private readonly int _index;
+            private Face? _fullHintingFace;
             public Face Face { get; }
 
-            public FontFaceHandle(Face face, IFontMemoryHandle memoryHandle)
+            public FontFaceHandle(Face face, IFontMemoryHandle memoryHandle, int index)
             {
                 _memoryHandle = memoryHandle;
+                _index = index;
                 Face = face;
+            }
+
+            /// The same face in the full hinting library.
+            public Face GetFullHintingFace(FontManager fontManager)
+            {
+                return _fullHintingFace ??= fontManager.FullHintingFaceLoad(_memoryHandle, _index);
             }
         }
 
@@ -315,16 +339,21 @@ namespace Robust.Client.Graphics
         {
             public FontFaceHandle FaceHandle { get; }
             public int Size { get; }
+            public bool FullHinting { get; }
             private readonly Dictionary<float, ScaledFontData> _scaledData = new();
             private readonly FontManager _fontManager;
             public readonly Dictionary<Rune, uint> GlyphMap;
 
-            public FontInstanceHandle(FontManager fontManager, int size, FontFaceHandle faceHandle)
+            /// The FreeType face that draws this instance.
+            public Face Face => FullHinting ? FaceHandle.GetFullHintingFace(_fontManager) : FaceHandle.Face;
+
+            public FontInstanceHandle(FontManager fontManager, int size, FontFaceHandle faceHandle, bool fullHinting)
             {
                 GlyphMap = new Dictionary<Rune, uint>();
                 _fontManager = fontManager;
                 Size = size;
                 FaceHandle = faceHandle;
+                FullHinting = fullHinting;
             }
 
             public void ClearSizeData()

@@ -139,6 +139,16 @@ namespace Robust.Client.Graphics
             Handle = IoCManager.Resolve<IFontManagerInternal>().MakeInstance(res.FontFaceHandle, size);
         }
 
+        /// <param name="fullHinting">
+        ///     Hint TrueType outlines in x and y (FreeType interpreter 35), as Windows GDI draws them:
+        ///     advances and stems on whole pixels. The default hints only in y.
+        /// </param>
+        public VectorFont(FontResource res, int size, bool fullHinting)
+        {
+            Size = size;
+            Handle = IoCManager.Resolve<IFontManagerInternal>().MakeInstance(res.FontFaceHandle, size, fullHinting);
+        }
+
         internal VectorFont(IFontInstanceHandle handle, int size)
         {
             Size = size;
