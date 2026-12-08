@@ -20,7 +20,8 @@ namespace Robust.Client.Graphics
         /// <param name="memory">Memory for the entire font collection.</param>
         /// <param name="postscriptName">The postscript name of the font to load.</param>
         IFontFaceHandle LoadWithPostscriptName(IFontMemoryHandle memory, string postscriptName);
-        IFontInstanceHandle MakeInstance(IFontFaceHandle handle, int size);
+        /// <param name="fullHinting">Hint TrueType outlines in x and y (FreeType interpreter 35), as Windows GDI.</param>
+        IFontInstanceHandle MakeInstance(IFontFaceHandle handle, int size, bool fullHinting = false);
         void SetFontDpi(uint fontDpi);
     }
 
