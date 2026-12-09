@@ -837,6 +837,8 @@ namespace Robust.Shared.Network
             netConfig.SimulatedMinimumLatency = _config.GetCVar(CVars.NetFakeLagMin);
             netConfig.SimulatedRandomLatency = _config.GetCVar(CVars.NetFakeLagRand);
             netConfig.SimulatedDuplicatesChance = _config.GetCVar(CVars.NetFakeDuplicates);
+            netConfig.SimulatedBandwidth = _config.GetCVar(CVars.NetFakeBandwidth) * 1024f;
+            netConfig.SimulatedBandwidthQueue = _config.GetCVar(CVars.NetFakeBandwidthQueue);
 
 #if DEBUG
             netConfig.ConnectionTimeout = 30000f;

@@ -435,6 +435,17 @@ namespace Robust.Shared
         public static readonly CVarDef<float> NetFakeDuplicates = CVarDef.Create("net.fakeduplicates", 0f, CVar.CHEAT);
 
         /// <summary>
+        /// Simulated uplink of this peer (all connections together) in KB per second; 0: none. Packets queue as at a
+        /// slow home uplink and are dropped when the queue holds more than <see cref="NetFakeBandwidthQueue"/> seconds.
+        /// Set at start only.
+        /// </summary>
+        public static readonly CVarDef<float> NetFakeBandwidth = CVarDef.Create("net.fakebandwidth", 0f, CVar.CHEAT);
+
+        /// <summary>Seconds of the simulated uplink queue (<see cref="NetFakeBandwidth"/>) before packets are dropped</summary>
+        public static readonly CVarDef<float> NetFakeBandwidthQueue =
+            CVarDef.Create("net.fakebandwidth_queue", 0.25f, CVar.CHEAT);
+
+        /// <summary>
         /// When using Happy Eyeballs to try both IPv6 over IPv4, the delay that IPv4 gets to get less priority.
         /// </summary>
         public static readonly CVarDef<float> NetHappyEyeballsDelay =
