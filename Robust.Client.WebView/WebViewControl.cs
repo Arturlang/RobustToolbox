@@ -38,6 +38,12 @@ namespace Robust.Client.WebView
             }
         }
 
+        /// <summary>
+        /// Opaque page background given to the browser when it starts (null: transparent). Chromium paints the dark
+        /// canvas of a page in a dark color-scheme only over an opaque background.
+        /// </summary>
+        public Robust.Shared.Maths.Color? PageBackground { get; set; }
+
         [ViewVariables] public bool IsLoading => _controlImpl.IsLoading;
 
         /// <summary>

@@ -207,6 +207,8 @@ namespace Robust.Client.WebView.Cef
                 {
                     WindowlessFrameRate = 60
                 };
+                if (Owner.PageBackground is { } bg)
+                    settings.BackgroundColor = new CefColor(255, bg.RByte, bg.GByte, bg.BByte);
 
                 // Create the web browser! And by default, we go to about:blank.
                 var browser = CefBrowserHost.CreateBrowserSync(info, client, settings, _startUrl);
