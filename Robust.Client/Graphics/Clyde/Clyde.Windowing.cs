@@ -645,6 +645,7 @@ namespace Robust.Client.Graphics.Clyde
             public nint? WindowsHWnd => _clyde._windowing!.WindowGetWin32Window(Reg);
 
             public bool AddSystemMenuItem(string text, Action onSelected) => _clyde.SystemMenuAdd(Reg, text, onSelected);
+            public bool SetSystemMenuItems(IReadOnlyList<SystemMenuEntry> entries) => _clyde.SystemMenuSet(Reg, entries);
             public string[] TestSystemMenuItems() => _clyde.SystemMenuItems(Reg);
             public bool TestSystemMenuSelect(string text) => _clyde.SystemMenuSelect(Reg, text);
         }

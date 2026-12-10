@@ -92,6 +92,20 @@ namespace Robust.Client.UserInterface.Controls
             _popupOpen = false;
         }
 
+        /// <summary>Opens the menu at this place, as a click on its button (for a key or a test)</summary>
+        public void OpenMenu(int index)
+        {
+            OpenPopupFor(_buttons[index]);
+        }
+
+        /// <summary>A menu of this bar is open</summary>
+        public bool IsMenuOpen => _popupOpen;
+
+        public void CloseMenu()
+        {
+            _popup.Visible = false;
+        }
+
         private bool RemoveMenu(Menu menu)
         {
             var index = _menus.IndexOf(menu);

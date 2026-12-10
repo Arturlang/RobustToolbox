@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Numerics;
 using Robust.Shared.Map;
 using Robust.Shared.Maths;
@@ -97,7 +98,16 @@ namespace Robust.Client.Graphics
         bool AddSystemMenuItem(string text, Action onSelected) => false;
 
         /// <summary>
+        /// Puts these entries (submenus, check marks, disabled entries, separators) after the system menu's own,
+        /// in place of the ones set before and of those of <see cref="AddSystemMenuItem"/>. An empty list takes
+        /// them away. False where the OS has no such menu.
+        /// </summary>
+        bool SetSystemMenuItems(IReadOnlyList<SystemMenuEntry> entries) => false;
+
+        /// <summary>
         /// Test: the texts of the system menu entries, as the OS has them (empty where there is no such menu).
+        /// A submenu is "Text>" with its entries after it, each level indented two spaces; "-" is a separator,
+        /// "(off) " starts a disabled entry and " ☑" ends a checked one.
         /// </summary>
         string[] TestSystemMenuItems() => Array.Empty<string>();
 
@@ -106,6 +116,19 @@ namespace Robust.Client.Graphics
         /// with no mouse. False when the entry is not there.
         /// </summary>
         bool TestSystemMenuSelect(string text) => false;
+    }
+
+    /// <summary>An entry of <see cref="IClydeWindow.SetSystemMenuItems"/></summary>
+    public sealed class SystemMenuEntry
+    {
+        /// <summary>Empty, with no children and no action: a separator</summary>
+        public string Text = string.Empty;
+        public bool Checked;
+        public bool Disabled;
+        /// <summary>Runs on the main thread when the user picks the entry</summary>
+        public Action? OnSelected;
+        /// <summary>Not empty: the entry is a submenu</summary>
+        public List<SystemMenuEntry>? Children;
     }
 
     internal enum WindowProgressState : byte
