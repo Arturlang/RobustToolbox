@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
@@ -147,6 +148,7 @@ internal partial class Clyde
 
         private void WinThreadWinDestroy(CmdWinDestroy cmd)
         {
+            _pendingPixelSize.Remove(cmd.Window);
             SDL.SDL_DestroyWindow(cmd.Window);
 #if MACOS
             SendEvent(new EventWindowDestroyed());
@@ -447,10 +449,38 @@ internal partial class Clyde
             SendCmd(new CmdWinSetRelativeMouseMode { Window = WinPtr(window), Enabled = enabled });
         }
 
-        private static void WinThreadWinSetSize(CmdWinSetSize cmd)
+        // Wayland: a size in pixels asked before the compositor gave the window its scale. Window thread only.
+        private readonly Dictionary<nint, (int W, int H, float Density, long Until)> _pendingPixelSize = new();
+
+        private void WinThreadWinSetSize(CmdWinSetSize cmd)
         {
             var density = SDL.SDL_GetWindowPixelDensity(cmd.Window);
             SDL.SDL_SetWindowSize(cmd.Window, (int)(cmd.W / density), (int)(cmd.H / density));
+
+            // Wayland: the density is 1 until the compositor sends the window's scale (KWin: after the window
+            // shows). A window sized before that became scale times too big. Keep the size in pixels for a
+            // short time and set it again when the scale comes.
+            if (_videoDriver == SdlVideoDriver.Wayland)
+                _pendingPixelSize[cmd.Window] = (cmd.W, cmd.H, density, Environment.TickCount64 + 3000);
+        }
+
+        private void WinThreadReapplyPixelSize(nint window)
+        {
+            if (!_pendingPixelSize.TryGetValue(window, out var pending))
+                return;
+
+            if (Environment.TickCount64 > pending.Until)
+            {
+                _pendingPixelSize.Remove(window);
+                return;
+            }
+
+            var density = SDL.SDL_GetWindowPixelDensity(window);
+            if (MathF.Abs(density - pending.Density) < 0.001f)
+                return;
+
+            _pendingPixelSize.Remove(window);
+            SDL.SDL_SetWindowSize(window, (int)(pending.W / density), (int)(pending.H / density));
         }
 
         private static void WinThreadWinSetVisible(CmdWinSetVisible cmd)
