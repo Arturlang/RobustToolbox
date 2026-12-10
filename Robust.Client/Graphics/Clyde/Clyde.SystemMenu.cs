@@ -18,10 +18,14 @@ internal partial class Clyde
         public nint OldProc;
         public Clyde Clyde = default!;
         public readonly Dictionary<uint, (string Text, Action Action)> Items = new();
+        /// <summary>The OS's own entries, before ours; -1 until we add one</summary>
+        public int BaseCount = -1;
     }
 
-    // Command ids of our entries: below 0xF000 (the SC_ values), low 4 bits zero (Windows uses them)
+    // Command ids of our entries: below 0xF000 (the SC_ values), low 4 bits zero (Windows uses them).
+    // AddSystemMenuItem counts up from 0x1000, SetSystemMenuItems from 0x8000 each time.
     private const uint SystemMenuFirstId = 0x1000;
+    private const uint SystemMenuSetFirstId = 0x8000;
     private static uint _nextSystemMenuId = SystemMenuFirstId;
     private static readonly ConcurrentDictionary<nint, SystemMenuWindow> SystemMenuWindows = new();
     private readonly ConcurrentQueue<Action> _systemMenuPicks = new();
@@ -52,6 +56,8 @@ internal partial class Clyde
             if (menu == HMENU.NULL)
                 return;
 
+            if (window.BaseCount < 0)
+                window.BaseCount = Windows.GetMenuItemCount(menu);
             if (window.Items.Count == 0)
                 Windows.AppendMenuW(menu, MF.MF_SEPARATOR, 0, null);
             fixed (char* p = text)
@@ -60,6 +66,84 @@ internal partial class Clyde
             }
 
             window.Items[id] = (text, onSelected);
+        }
+    }
+
+    private bool SystemMenuSet(WindowReg reg, IReadOnlyList<SystemMenuEntry> entries)
+    {
+        if (!OperatingSystem.IsWindows() || _windowing?.WindowGetWin32Window(reg) is not { } hWnd || hWnd == 0)
+            return false;
+
+        _windowing.RunOnWindowThread(() => SystemMenuSetOnWindowThread(hWnd, entries));
+        return true;
+    }
+
+    private unsafe void SystemMenuSetOnWindowThread(nint hWnd, IReadOnlyList<SystemMenuEntry> entries)
+    {
+        var window = SystemMenuWindows.GetOrAdd(hWnd, _ => new SystemMenuWindow { Clyde = this });
+        lock (window)
+        {
+            if (window.OldProc == 0)
+            {
+                window.OldProc = Windows.SetWindowLongPtrW((HWND)hWnd, GWLP.GWLP_WNDPROC,
+                    (nint)(delegate* unmanaged<HWND, uint, WPARAM, LPARAM, LRESULT>)&SystemMenuWndProc);
+            }
+
+            var menu = Windows.GetSystemMenu((HWND)hWnd, BOOL.FALSE);
+            if (menu == HMENU.NULL)
+                return;
+
+            if (window.BaseCount < 0)
+                window.BaseCount = Windows.GetMenuItemCount(menu);
+            // DeleteMenu destroys a submenu too
+            while (Windows.GetMenuItemCount(menu) > window.BaseCount)
+                Windows.DeleteMenu(menu, (uint)window.BaseCount, MF.MF_BYPOSITION);
+            window.Items.Clear();
+            if (entries.Count == 0)
+                return;
+
+            Windows.AppendMenuW(menu, MF.MF_SEPARATOR, 0, null);
+            var next = SystemMenuSetFirstId;
+            AppendSystemMenuEntries(menu, entries, window, ref next);
+        }
+    }
+
+    private static unsafe void AppendSystemMenuEntries(HMENU menu, IReadOnlyList<SystemMenuEntry> entries,
+        SystemMenuWindow window, ref uint next)
+    {
+        foreach (var entry in entries)
+        {
+            var flags = entry.Disabled ? MF.MF_GRAYED : 0u;
+            if (entry.Children is { Count: > 0 } children)
+            {
+                var sub = Windows.CreatePopupMenu();
+                AppendSystemMenuEntries(sub, children, window, ref next);
+                fixed (char* p = entry.Text)
+                {
+                    Windows.AppendMenuW(menu, MF.MF_POPUP | flags, (nuint)sub.Value, p);
+                }
+            }
+            else if (entry.Text.Length == 0 && entry.OnSelected == null)
+            {
+                Windows.AppendMenuW(menu, MF.MF_SEPARATOR, 0, null);
+            }
+            else
+            {
+                if (next >= 0xF000)
+                    return;
+
+                var id = next;
+                next += 0x10;
+                if (entry.Checked)
+                    flags |= MF.MF_CHECKED;
+                fixed (char* p = entry.Text)
+                {
+                    Windows.AppendMenuW(menu, MF.MF_STRING | flags, id, p);
+                }
+
+                var action = entry.OnSelected ?? (() => { });
+                window.Items[id] = (entry.Text, action);
+            }
         }
     }
 
@@ -113,17 +197,35 @@ internal partial class Clyde
         if (!OperatingSystem.IsWindows() || _windowing?.WindowGetWin32Window(reg) is not { } hWnd || hWnd == 0)
             return Array.Empty<string>();
 
-        var menu = Windows.GetSystemMenu((HWND)hWnd, BOOL.FALSE);
-        var count = Windows.GetMenuItemCount(menu);
         var texts = new List<string>();
+        SystemMenuWalk(Windows.GetSystemMenu((HWND)hWnd, BOOL.FALSE), string.Empty, texts);
+        return texts.ToArray();
+    }
+
+    private static unsafe void SystemMenuWalk(HMENU menu, string indent, List<string> texts)
+    {
+        var count = Windows.GetMenuItemCount(menu);
         var buffer = stackalloc char[256];
         for (var i = 0; i < count; i++)
         {
             var length = Windows.GetMenuStringW(menu, (uint)i, buffer, 256, MF.MF_BYPOSITION);
-            texts.Add(new string(buffer, 0, Math.Max(length, 0)));
+            var text = new string(buffer, 0, Math.Max(length, 0));
+            var state = Windows.GetMenuState(menu, (uint)i, MF.MF_BYPOSITION);
+            var sub = Windows.GetSubMenu(menu, i);
+            if (sub != HMENU.NULL)
+            {
+                texts.Add($"{indent}{((state & MF.MF_GRAYED) != 0 ? "(off) " : "")}{text}>");
+                SystemMenuWalk(sub, indent + "  ", texts);
+            }
+            else if ((state & MF.MF_SEPARATOR) != 0)
+            {
+                texts.Add(indent + "-");
+            }
+            else
+            {
+                texts.Add($"{indent}{((state & MF.MF_GRAYED) != 0 ? "(off) " : "")}{text}{((state & MF.MF_CHECKED) != 0 ? " ☑" : "")}");
+            }
         }
-
-        return texts.ToArray();
     }
 
     private bool SystemMenuSelect(WindowReg reg, string text)
