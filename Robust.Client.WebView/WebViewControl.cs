@@ -202,5 +202,38 @@ namespace Robust.Client.WebView
         {
             _controlImpl.RemoveBeforeBrowseHandler(handler);
         }
+
+        /// <summary>
+        /// A find key the page did not use (Ctrl+F, F3, Shift+F3). Return true to take the key.
+        /// </summary>
+        public event Func<FindShortcut, bool>? FindShortcutPressed;
+
+        /// <summary>Results of <see cref="Find"/>: match count and the active match (1-based).</summary>
+        public event Action<FindResult>? FindResultReceived;
+
+        /// <summary>
+        /// Finds text in the page and highlights the matches. <paramref name="findNext"/>: go to the next match of
+        /// the same text; false starts a new search.
+        /// </summary>
+        public void Find(string text, bool forward, bool matchCase, bool findNext)
+        {
+            _controlImpl.Find(text, forward, matchCase, findNext);
+        }
+
+        /// <summary>Stops find in page and removes the highlights.</summary>
+        public void StopFinding(bool clearSelection)
+        {
+            _controlImpl.StopFinding(clearSelection);
+        }
+
+        internal bool RaiseFindShortcut(FindShortcut shortcut)
+        {
+            return FindShortcutPressed?.Invoke(shortcut) ?? false;
+        }
+
+        internal void RaiseFindResult(FindResult result)
+        {
+            FindResultReceived?.Invoke(result);
+        }
     }
 }

@@ -194,7 +194,8 @@ namespace Robust.Client.WebView.Cef
 
                 // A funny web cef client. This can actually be shared by multiple browsers, but I'm not sure how the
                 // rendering would work in that case? TODO CEF: Investigate a way to share the web client?
-                var client = new RobustCefClient(renderer, _requestHandler, new RobustLoadHandler(), new ControlDisplayHandler(Owner));
+                var client = new RobustCefClient(renderer, _requestHandler, new RobustLoadHandler(),
+                    new ControlDisplayHandler(Owner), new ControlKeyboardHandler(Owner), new ControlFindHandler(Owner));
 
                 var info = CefWindowInfo.Create();
 
@@ -562,6 +563,16 @@ namespace Robust.Client.WebView.Cef
             public void RepaintPage()
             {
                 _data?.Browser.GetHost().Invalidate(CefPaintElementType.View);
+            }
+
+            public void Find(string text, bool forward, bool matchCase, bool findNext)
+            {
+                _data?.Browser.GetHost().Find(text, forward, matchCase, findNext);
+            }
+
+            public void StopFinding(bool clearSelection)
+            {
+                _data?.Browser.GetHost().StopFinding(clearSelection);
             }
 
             public void StopLoad()
