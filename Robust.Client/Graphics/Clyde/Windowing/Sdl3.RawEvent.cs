@@ -162,12 +162,22 @@ internal partial class Clyde
                 FramebufferWidth = fbW,
                 FramebufferHeight = fbH,
             });
+
+            QueueReapplyPixelSize(window);
+        }
+
+        private void QueueReapplyPixelSize(nint window)
+        {
+            // Not in the event watch itself: SDL is in the middle of its own event dispatch here
+            if (_pendingPixelSize.ContainsKey(window))
+                SendCmd(new CmdRunAction { Action = () => WinThreadReapplyPixelSize(window) });
         }
 
         private void ProcessSdl3EventWindowDisplayScaleChanged(in SDL.SDL_WindowEvent ev)
         {
             var window = SDL.SDL_GetWindowFromID(ev.windowID);
             var scale = SDL.SDL_GetWindowDisplayScale(window);
+            QueueReapplyPixelSize(window);
 
             SendEvent(new EventWindowContentScale { WindowId = ev.windowID, Scale = scale });
         }
