@@ -138,6 +138,13 @@ namespace Robust.Client.UserInterface.Controls
             parameters.Visible = false;
             parameters.ActivateOnShow = ActivateOnShow;
 
+            // Made at its scaled size, so a window centred on its owner is centred at the size it gets below
+            var (width, height) = (parameters.Width, parameters.Height);
+            var createScale = Robust.Client.UserInterface.UserInterfaceManager.CalculateUIScale(_clyde.DefaultWindowScale.X,
+                IoCManager.Resolve<Robust.Shared.Configuration.IConfigurationManager>());
+            parameters.Width = (int)(width * createScale);
+            parameters.Height = (int)(height * createScale);
+
             ClydeWindow = _clyde.CreateWindow(parameters);
             ClydeWindow.RequestClosed += OnWindowRequestClosed;
             ClydeWindow.Destroyed += OnWindowDestroyed;
@@ -153,7 +160,7 @@ namespace Robust.Client.UserInterface.Controls
             SetPositionFirst();
 
             // Resize the window by our UIScale
-            ClydeWindow.Size = new((int)(parameters.Width * UIScale), (int)(parameters.Height * UIScale));
+            ClydeWindow.Size = new((int)(width * UIScale), (int)(height * UIScale));
             return ClydeWindow;
         }
 
@@ -217,6 +224,15 @@ namespace Robust.Client.UserInterface.Controls
         private void OnWindowResized(WindowResizedEventArgs obj)
         {
             SetSize = obj.NewSize / UIScale;
+        }
+
+        // A new UI scale (the display.uiScale cvar, a monitor with another scale) with no OS resize: the contents
+        // take the window's size in the new units. They kept the old ones and spilt over the window or left a gap.
+        protected internal override void UIScaleChanged()
+        {
+            base.UIScaleChanged();
+            if (ClydeWindow is { } window && window.Size is { X: > 0, Y: > 0 } size)
+                SetSize = size / UIScale;
         }
 
         private void RealClosed()

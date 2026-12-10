@@ -555,6 +555,16 @@ namespace Robust.Client.Graphics.Clyde
                 set => _clyde.SetWindowSize(Reg, value);
             }
 
+            public Vector2i Position
+            {
+                get => Reg.WindowPos;
+                set
+                {
+                    Reg.WindowPos = value;
+                    _clyde._windowing!.WindowSetPosition(Reg, value);
+                }
+            }
+
             public IRenderTarget RenderTarget => Reg.RenderTarget;
 
             public string Title

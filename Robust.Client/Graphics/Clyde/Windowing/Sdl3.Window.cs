@@ -433,6 +433,16 @@ internal partial class Clyde
             SendCmd(new CmdWinSetSize { Window = WinPtr(window), W = size.X, H = size.Y });
         }
 
+        public void WindowSetPosition(WindowReg window, Vector2i position)
+        {
+            SendCmd(new CmdWinSetPos { Window = WinPtr(window), X = position.X, Y = position.Y });
+        }
+
+        private static void WinThreadWinSetPos(CmdWinSetPos cmd)
+        {
+            SDL.SDL_SetWindowPosition(cmd.Window, cmd.X, cmd.Y);
+        }
+
         public void WindowSetVisible(WindowReg window, bool visible)
         {
             window.IsVisible = visible;

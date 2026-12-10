@@ -18,6 +18,13 @@ namespace Robust.Client.Graphics
         IRenderTarget RenderTarget { get; }
         string Title { get; set; }
         Vector2i Size { get; set; }
+
+        /// <summary>
+        /// Top left of the window's client area on the desktop, in the OS's window units (pixels on Windows and X11).
+        /// Wayland cannot place windows: the set does nothing there.
+        /// </summary>
+        Vector2i Position { get => default; set { } }
+
         bool IsFocused { get; }
         bool IsMinimized { get; }
         bool IsVisible { get; set; }
