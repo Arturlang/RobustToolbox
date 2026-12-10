@@ -409,7 +409,11 @@ namespace Robust.Client
 
             if (Options.LoadConfigAndUserData)
             {
-                var configFile = Path.Combine(userDataDir, Options.ConfigFileName);
+                // ROBUST_CONFIG_FILE: another config file (a name in the user data dir, or a full path), so a test
+                // client that saves its options does not write the user's own file
+                var configName = Environment.GetEnvironmentVariable("ROBUST_CONFIG_FILE");
+                var configFile = Path.Combine(userDataDir,
+                    string.IsNullOrEmpty(configName) ? Options.ConfigFileName : configName);
                 if (File.Exists(configFile))
                 {
                     // Load config from user data if available.
