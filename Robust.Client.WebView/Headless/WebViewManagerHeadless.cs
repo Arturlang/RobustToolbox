@@ -141,6 +141,14 @@ namespace Robust.Client.WebView.Headless
             public void FocusExited()
             {
             }
+
+            public void Find(string text, bool forward, bool matchCase, bool findNext)
+            {
+            }
+
+            public void StopFinding(bool clearSelection)
+            {
+            }
         }
 
         private sealed class WebViewWindowDummy : DummyBase, IWebViewWindow

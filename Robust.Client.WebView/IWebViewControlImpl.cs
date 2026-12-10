@@ -32,5 +32,7 @@ namespace Robust.Client.WebView
         void RemoveBeforeBrowseHandler(Action<IBeforeBrowseContext> handler);
         void FocusEntered();
         void FocusExited();
+        void Find(string text, bool forward, bool matchCase, bool findNext);
+        void StopFinding(bool clearSelection);
     }
 }
