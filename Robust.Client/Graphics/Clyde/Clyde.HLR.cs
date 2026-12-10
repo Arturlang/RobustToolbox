@@ -85,6 +85,8 @@ namespace Robust.Client.Graphics.Clyde
             }
 
             GpuStatsFrameBegin();
+            GpuTimerFrameBegin();
+            var uiStart = FrameStatsNow();
 
             foreach (var weak in _viewports.Values)
             {
@@ -104,12 +106,21 @@ namespace Robust.Client.Graphics.Clyde
 
             TakeScreenshot(ScreenshotType.Final);
             GpuStatsFrameEnd();
+            GpuTimerFrameEnd();
+            var swapStart = FrameStatsNow();
+            if (uiStart != 0 && swapStart != 0)
+                _fsUiTicks += swapStart - uiStart;
 
             using (_prof.Group("Swap buffers"))
             {
                 // And finally, swap those buffers!
                 SwapAllBuffers();
             }
+
+            var swapEnd = FrameStatsNow();
+            if (swapStart != 0 && swapEnd != 0)
+                _fsSwapTicks += swapEnd - swapStart;
+            _fsFrames++;
 
             using (_prof.Group("Stats"))
             {
