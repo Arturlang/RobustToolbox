@@ -323,6 +323,9 @@ internal sealed partial class PvsSystem : EntitySystem
         // Process all entities in visible PVS chunks
         AddPvsChunks(session);
 
+        // The entities sent with those (OpenDream vis_contents)
+        AddDependents(session);
+
 #if DEBUG
         VerifySessionData(session);
 #endif

@@ -52,6 +52,12 @@ internal sealed class PvsSession(ICommonSession session, ResizableMemoryRegion<P
     public List<PvsIndex>? ToSend;
 
     /// <summary>
+    /// Dependents (<see cref="PvsOverrideSystem.Dependents"/>) of the entities added to <see cref="ToSend"/> this tick,
+    /// added after the chunks.
+    /// </summary>
+    public readonly List<EntityUid> PendingDependents = new();
+
+    /// <summary>
     /// The <see cref="ToSend"/> list from the previous tick. Also caches the current tick that the PVS leave message
     /// should belong to, in case the processing is ever run asynchronously with normal system/game ticking.
     /// </summary>
