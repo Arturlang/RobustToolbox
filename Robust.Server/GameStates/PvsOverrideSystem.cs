@@ -24,6 +24,24 @@ public sealed partial class PvsOverrideSystem : SharedPvsOverrideSystem
     internal Dictionary<ICommonSession, HashSet<EntityUid>> SessionOverrides = new();
     internal Dictionary<ICommonSession, HashSet<EntityUid>> SessionForceSend = new();
 
+    /// <summary>
+    /// Entities sent with another one (OpenDream: the atoms in an atom's vis_contents): when a session gets the
+    /// holder in a tick, it gets these too, with their parents and children.
+    /// </summary>
+    internal Dictionary<EntityUid, HashSet<EntityUid>> Dependents = new();
+
+    /// <summary>Sends <paramref name="dependent"/> to every session that gets <paramref name="holder"/></summary>
+    public void AddDependent(EntityUid holder, EntityUid dependent)
+    {
+        Dependents.GetOrNew(holder).Add(dependent);
+    }
+
+    public void RemoveDependent(EntityUid holder, EntityUid dependent)
+    {
+        if (Dependents.TryGetValue(holder, out var set) && set.Remove(dependent) && set.Count == 0)
+            Dependents.Remove(holder);
+    }
+
     public override void Initialize()
     {
         base.Initialize();
@@ -126,6 +144,7 @@ public sealed partial class PvsOverrideSystem : SharedPvsOverrideSystem
 
     private void OnDeleted(Entity<MetaDataComponent> entity)
     {
+        Dependents.Remove(entity);
         Clear(entity);
     }
 

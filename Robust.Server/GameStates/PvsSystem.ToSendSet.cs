@@ -90,6 +90,7 @@ internal sealed partial class PvsSystem
 
         data.LastSeen = _gameTiming.CurTick;
         session.ToSend!.Add(ent.Ptr);
+        QueueDependents(session, ent.Uid);
 
         if (session.RequestedFull)
         {
@@ -162,6 +163,7 @@ internal sealed partial class PvsSystem
 
         data.LastSeen = _gameTiming.CurTick;
         session.ToSend!.Add(entity.Comp.PvsData);
+        QueueDependents(session, uid);
 
         // TODO PVS PERFORMANCE
         // Investigate whether its better to defer actually creating the entity state & populating session.States here?
@@ -195,6 +197,33 @@ internal sealed partial class PvsSystem
             ReturnEntityState(entState);
 
         return true;
+    }
+
+    /// <summary>The entities sent with this one (<see cref="PvsOverrideSystem.Dependents"/>) go out after the chunks</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private void QueueDependents(PvsSession session, EntityUid uid)
+    {
+        var dependents = _pvsOverride.Dependents;
+        if (dependents.Count != 0 && dependents.TryGetValue(uid, out var set))
+            session.PendingDependents.AddRange(set);
+    }
+
+    /// <summary>
+    /// Adds the queued dependents, and theirs in turn (an entity already sent this tick adds nothing).
+    /// </summary>
+    private void AddDependents(PvsSession session)
+    {
+        var pending = session.PendingDependents;
+        for (var i = 0; i < pending.Count; i++)
+        {
+            var uid = pending[i];
+            if (!_xformQuery.HasComponent(uid))
+                continue;
+
+            RecursivelyAddOverride(session, uid, session.FromTick, addChildren: true, session.VisMask);
+        }
+
+        pending.Clear();
     }
 
     /// <summary>
