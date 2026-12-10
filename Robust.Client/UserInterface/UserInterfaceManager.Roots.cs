@@ -132,7 +132,9 @@ internal sealed partial class UserInterfaceManager
         {
             if (controlFocused.Root != root)
             {
-                _sawmillUI.Warning("Keyboard focused control isn't inside focused UI root!");
+                // Normal with more OS windows: content can give a control in another window the keyboard focus
+                // (OpenDream: a TGUI popup sets map focus). Was a warning each time (346 in an hour).
+                _sawmillUI.Debug("Keyboard focused control isn't inside focused UI root!");
             }
             else
             {

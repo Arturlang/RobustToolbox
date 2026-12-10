@@ -67,7 +67,9 @@ namespace Robust.Client.WebView.Cef
 
             lock (_resourceRequestHandlers)
             {
-                _sawmill.Debug($"HANDLING REQUEST: {request.Url}");
+                // Verbose: a page that talks to the game through URLs (TGUI) makes one each time
+                if (_sawmill.IsLogLevelEnabled(LogLevel.Verbose))
+                    _sawmill.Verbose($"HANDLING REQUEST: {request.Url}");
 
                 var context = new CefRequestHandlerContext(isNavigation, isDownload, requestInitiator, request);
 
