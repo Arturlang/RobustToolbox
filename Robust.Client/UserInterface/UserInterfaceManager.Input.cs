@@ -275,6 +275,9 @@ internal partial class UserInterfaceManager
 
     public void TestMouseWheel(MouseWheelEventArgs args) => MouseWheel(args);
 
+    public void TestMouseMove(ScreenCoordinates position) =>
+        MouseMove(new MouseMoveEventArgs(System.Numerics.Vector2.Zero, position));
+
     public void TextEntered(TextEnteredEventArgs textEnteredEvent)
     {
         if (KeyboardFocused == null)

@@ -27,6 +27,11 @@ namespace Robust.Client.UserInterface
         /// </summary>
         void TestMouseWheel(Robust.Client.Input.MouseWheelEventArgs args);
 
+        /// <summary>
+        ///     For tests: a mouse move to the point, as the OS window gives it (hover, no button).
+        /// </summary>
+        void TestMouseMove(ScreenCoordinates position);
+
         InterfaceTheme ThemeDefaults { get; }
 
         /// <summary>
