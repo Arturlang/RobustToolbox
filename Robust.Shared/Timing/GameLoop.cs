@@ -151,6 +151,18 @@ namespace Robust.Shared.Timing
         /// True when this pass must call Render. With <see cref="RenderMinFrameTime"/> set, renders keep to a fixed
         /// grid, so the average rate is exact.
         /// </summary>
+        /// <summary>Ticks since the mark, and a new mark (LoopStats); 0 with no mark</summary>
+        private static long StatsLap(ref long mark)
+        {
+            if (mark == 0)
+                return 0;
+
+            var now = System.Diagnostics.Stopwatch.GetTimestamp();
+            var lap = now - mark;
+            mark = now;
+            return lap;
+        }
+
         private bool RenderDue()
         {
             var period = RenderMinFrameTime;
@@ -222,6 +234,7 @@ namespace Robust.Shared.Timing
                 }
 
                 realFrameEvent = new FrameEventArgs((float)_timing.RealFrameTime.TotalSeconds);
+                var statsMark = LoopStats.Now;
                 GameLoopEventSource.Log.InputStart();
 #if EXCEPTION_TOLERANCE
                 try
@@ -239,6 +252,7 @@ namespace Robust.Shared.Timing
                 }
 #endif
                 GameLoopEventSource.Log.InputStop();
+                LoopStats.InputTicks += StatsLap(ref statsMark);
 
                 _timing.InSimulation = true;
                 var tickPeriod = _timing.CalcAdjustedTickPeriod();
@@ -323,6 +337,7 @@ namespace Robust.Shared.Timing
                     _timing.TickRemainder = accumulator / _timing.TimeScale;
 
                 _timing.InSimulation = false;
+                LoopStats.TickTicks += StatsLap(ref statsMark);
 
                 // update out of the simulation
 
@@ -342,6 +357,7 @@ namespace Robust.Shared.Timing
                 }
 #endif
                 GameLoopEventSource.Log.UpdateStop();
+                LoopStats.UpdateTicks += StatsLap(ref statsMark);
 
                 // render the simulation
                 if (RenderDue())
@@ -362,6 +378,10 @@ namespace Robust.Shared.Timing
                     }
 #endif
                 }
+
+                LoopStats.RenderTicks += StatsLap(ref statsMark);
+                if (statsMark != 0)
+                    LoopStats.Passes++;
 
                 {
                     using var gc = _prof.Group("GC Overview");

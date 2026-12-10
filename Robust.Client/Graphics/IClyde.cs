@@ -35,6 +35,14 @@ namespace Robust.Client.Graphics
         /// </summary>
         string SystemDescription => string.Empty;
 
+        /// <summary>
+        /// GPU time of each frame by two timestamp queries, read some frames later. Off by default (no cost).
+        /// </summary>
+        bool GpuFrameTiming { get => false; set { } }
+
+        /// <summary>Render counters (see <see cref="ClydeFrameStats"/>). resetPeaks starts a new GpuMsMax.</summary>
+        ClydeFrameStats GetFrameStats(bool resetPeaks) => default;
+
         Vector2i ScreenSize { get; }
 
         bool IsFocused { get; }

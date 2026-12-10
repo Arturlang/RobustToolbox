@@ -311,6 +311,7 @@ namespace Robust.Client.Graphics.Clyde
             };
 
             _loadedTextures.Add(id, loaded);
+            FrameStatsTextureAdded(loaded);
             //GC.AddMemoryPressure(memoryPressure);
 
             return instance;
@@ -327,6 +328,7 @@ namespace Robust.Client.Graphics.Clyde
             GL.DeleteTexture(loadedTexture.OpenGLObject.Handle);
             CheckGlError();
             _loadedTextures.Remove(textureHandle);
+            FrameStatsTextureRemoved(loadedTexture);
             //GC.RemoveMemoryPressure(loadedTexture.MemoryPressure);
         }
 
