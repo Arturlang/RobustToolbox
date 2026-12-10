@@ -18,6 +18,11 @@ namespace Robust.Client.Graphics.Clyde
         private sealed class GLShaderProgram
         {
             private readonly sbyte?[] _uniformIntCache = new sbyte?[UniCount];
+
+            // Batch uniforms last set in one ProcessRenderCommands pass (valid while SubmitPass is that pass's number)
+            public long SubmitPass;
+            public Matrix3x2 SubmitModel;
+            public Vector2 SubmitPixelSize;
             private readonly Dictionary<string, int> _uniformCache = new();
             public uint Handle = 0;
             private GLShader? _fragmentShader;

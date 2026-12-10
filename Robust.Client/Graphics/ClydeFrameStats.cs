@@ -20,6 +20,12 @@ namespace Robust.Client.Graphics
         /// <summary>The same counted over all frames before the last (since start)</summary>
         public long TotalGLDrawCalls, TotalClydeDrawCalls, TotalBatches;
 
+        /// <summary>GL state calls made for draw batches (texture binds, batch uniforms, blend), since start</summary>
+        public long TotalBatchStateCalls;
+
+        /// <summary>Stopwatch ticks spent in batch upload and GL submission, since start, while LoopStats.On</summary>
+        public long SubmitTicks;
+
         /// <summary>Render targets made since the start, and alive now</summary>
         public long RenderTargetsMade;
         public int RenderTargetsAlive;

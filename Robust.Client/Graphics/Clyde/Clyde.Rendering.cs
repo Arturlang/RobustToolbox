@@ -218,7 +218,41 @@ namespace Robust.Client.Graphics.Clyde
             SetProjViewBuffer(proj, view);
         }
 
+        // GL state set by DrawCommandBatch in this pass, so the next batch sets only what differs. Only batches and
+        // the other queued commands run in a pass; none of those touch texture units 0 and 1, blending or the
+        // batch uniforms.
+        private long _submitPass;
+        private uint _submitTex0, _submitTex1;
+        private bool _submitVao;
+        private int _submitBlend;
+        private const int SubmitBlendUnknown = -1, SubmitBlendReset = -2;
+
+        /// <summary>GL state calls made for draw batches (texture binds, uniforms, blend), since start</summary>
+        internal long SubmitStateCalls;
+
         private void ProcessRenderCommands()
+        {
+            _submitPass++;
+            _submitTex0 = _submitTex1 = uint.MaxValue;
+            _submitVao = false;
+            _submitBlend = SubmitBlendUnknown;
+            try
+            {
+                ProcessRenderCommandsInner();
+            }
+            finally
+            {
+                // As after each batch before: the default blend
+                if (_submitBlend >= 0)
+                {
+                    ResetBlendFunc();
+                    GL.BlendEquation(BlendEquationMode.FuncAdd);
+                    SubmitStateCalls += 2;
+                }
+            }
+        }
+
+        private void ProcessRenderCommandsInner()
         {
             foreach (ref var command in _queuedRenderCommands)
             {
@@ -269,37 +303,72 @@ namespace Robust.Client.Graphics.Clyde
         {
             var loadedTexture = _loadedTextures[command.TextureId];
 
-            BindVertexArray(BatchVAO.Handle);
-            CheckGlError();
+            if (!_submitVao)
+            {
+                BindVertexArray(BatchVAO.Handle);
+                CheckGlError();
+                _submitVao = true;
+            }
 
             var (program, loaded) = ActivateShaderInstance(command.ShaderInstance);
             SetupGlobalUniformsImmediate(program, loadedTexture.IsSrgb);
 
-            GL.ActiveTexture(TextureUnit.Texture0);
-            CheckGlError();
-            GL.BindTexture(TextureTarget.Texture2D, loadedTexture.OpenGLObject.Handle);
-            CheckGlError();
-
-            if (_lightingReady && loaded.HasLighting)
+            // ActivateShaderInstance leaves unit 0 active
+            var tex0 = loadedTexture.OpenGLObject.Handle;
+            if (tex0 != _submitTex0)
             {
-                SetTexture(TextureUnit.Texture1, _currentViewport!.LightRenderTarget.Texture);
+                GL.ActiveTexture(TextureUnit.Texture0);
+                CheckGlError();
+                GL.BindTexture(TextureTarget.Texture2D, tex0);
+                CheckGlError();
+                _submitTex0 = tex0;
+                SubmitStateCalls += 2;
+            }
+
+            var lightId = _lightingReady && loaded.HasLighting
+                ? ((ClydeTexture) _currentViewport!.LightRenderTarget.Texture).TextureId
+                : _stockTextureWhite.TextureId;
+            var tex1 = _loadedTextures[lightId].OpenGLObject.Handle;
+            if (tex1 != _submitTex1)
+            {
+                SetTexture(TextureUnit.Texture1, lightId);
+                _submitTex1 = tex1;
+                SubmitStateCalls += 3;
+            }
+
+            var pixelSize = Vector2.One / loadedTexture.Size;
+            if (program.SubmitPass != _submitPass)
+            {
+                program.SubmitPass = _submitPass;
+                program.SetUniformTextureMaybe(UniIMainTexture, TextureUnit.Texture0);
+                program.SetUniformTextureMaybe(UniILightTexture, TextureUnit.Texture1);
+                // Model matrix becomes identity since it's built into the batch mesh.
+                program.SetUniformMaybe(UniIModelMatrix, command.ModelMatrix);
+                // Reset ModUV to ensure it's identity and doesn't touch anything.
+                program.SetUniformMaybe(UniIModUV, new Vector4(0, 0, 1, 1));
+                program.SetUniformMaybe(UniITexturePixelSize, pixelSize);
+                program.SubmitModel = command.ModelMatrix;
+                program.SubmitPixelSize = pixelSize;
+                SubmitStateCalls += 5;
             }
             else
             {
-                SetTexture(TextureUnit.Texture1, _stockTextureWhite);
+                if (program.SubmitModel != command.ModelMatrix)
+                {
+                    program.SetUniformMaybe(UniIModelMatrix, command.ModelMatrix);
+                    program.SubmitModel = command.ModelMatrix;
+                    SubmitStateCalls++;
+                }
+
+                if (program.SubmitPixelSize != pixelSize)
+                {
+                    program.SetUniformMaybe(UniITexturePixelSize, pixelSize);
+                    program.SubmitPixelSize = pixelSize;
+                    SubmitStateCalls++;
+                }
             }
 
-            program.SetUniformTextureMaybe(UniIMainTexture, TextureUnit.Texture0);
-            program.SetUniformTextureMaybe(UniILightTexture, TextureUnit.Texture1);
-
-            // Model matrix becomes identity since it's built into the batch mesh.
-            program.SetUniformMaybe(UniIModelMatrix, command.ModelMatrix);
-            // Reset ModUV to ensure it's identity and doesn't touch anything.
-            program.SetUniformMaybe(UniIModUV, new Vector4(0, 0, 1, 1));
-
-            program.SetUniformMaybe(UniITexturePixelSize, Vector2.One / loadedTexture.Size);
-
-            SetBlendFunc(loaded.BlendMode);
+            SubmitBlend(loaded.BlendMode);
 
             var primitiveType = MapPrimitiveType(command.PrimitiveType);
             if (command.Indexed)
@@ -314,10 +383,49 @@ namespace Robust.Client.Graphics.Clyde
                 CheckGlError();
             }
 
-            ResetBlendFunc();
-            GL.BlendEquation(BlendEquationMode.FuncAdd);
+            if (_submitBlend == SubmitBlendUnknown)
+            {
+                ResetBlendFunc();
+                GL.BlendEquation(BlendEquationMode.FuncAdd);
+                SubmitStateCalls += 2;
+                _submitBlend = SubmitBlendReset;
+            }
 
             _debugStats.LastGLDrawCalls += 1;
+        }
+
+        // SetBlendFunc only when the mode changes. Before, each batch set its mode and put the default back after.
+        private void SubmitBlend(ShaderBlendMode mode)
+        {
+            if (_submitBlend == (int) mode)
+                return;
+
+            var sets = mode is ShaderBlendMode.Add or ShaderBlendMode.Subtract or ShaderBlendMode.Multiply
+                or ShaderBlendMode.None or ShaderBlendMode.Normal or ShaderBlendMode.Premultiplied or ShaderBlendMode.Inset;
+            if (!sets)
+            {
+                // A mode SetBlendFunc does not set draws with the blend there is: the default after an earlier
+                // batch; at the start of a pass the default is set after the draw (as before)
+                if (_submitBlend >= 0)
+                {
+                    ResetBlendFunc();
+                    GL.BlendEquation(BlendEquationMode.FuncAdd);
+                    SubmitStateCalls += 2;
+                    _submitBlend = SubmitBlendReset;
+                }
+
+                return;
+            }
+
+            if (_submitBlend == (int) ShaderBlendMode.Subtract)
+            {
+                GL.BlendEquation(BlendEquationMode.FuncAdd);
+                SubmitStateCalls++;
+            }
+
+            SetBlendFunc(mode);
+            SubmitStateCalls++;
+            _submitBlend = (int) mode;
         }
 
         private static PrimitiveType MapPrimitiveType(BatchPrimitiveType type)
@@ -374,6 +482,7 @@ namespace Robust.Client.Graphics.Clyde
         {
             // Finish any batches that may have been WiP.
             BreakBatch(reason);
+            var start = FrameStatsNow();
 
             BindVertexArray(BatchVAO.Handle);
             CheckGlError();
@@ -396,7 +505,12 @@ namespace Robust.Client.Graphics.Clyde
 
             ProcessRenderCommands();
             _queuedRenderCommands.Clear();
+            if (start != 0)
+                SubmitTicks += System.Diagnostics.Stopwatch.GetTimestamp() - start;
         }
+
+        /// <summary>Stopwatch ticks in FlushBatchQueue (upload and GL submission), while LoopStats.On</summary>
+        internal long SubmitTicks;
 
         private void SetScissorFull(UIBox2i? state)
         {

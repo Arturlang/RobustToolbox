@@ -40,6 +40,8 @@ namespace Robust.Client.Graphics.Clyde
                 TotalGLDrawCalls = _debugStats.TotalGLDrawCalls,
                 TotalClydeDrawCalls = _debugStats.TotalClydeDrawCalls,
                 TotalBatches = _debugStats.TotalBatches,
+                TotalBatchStateCalls = SubmitStateCalls,
+                SubmitTicks = SubmitTicks,
                 RenderTargetsMade = GpuStatsRtNew,
                 RenderTargetsAlive = _renderTargets.Count,
                 Textures = _loadedTextures.Count,
