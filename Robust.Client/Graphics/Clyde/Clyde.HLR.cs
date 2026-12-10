@@ -618,7 +618,7 @@ namespace Robust.Client.Graphics.Clyde
             var state = PushRenderStateFull();
 
             // Have to flush the render queue so that all commands finish rendering to the previous framebuffer.
-            FlushRenderQueue();
+            FlushRenderQueue(BatchBreakReason.RtEnter);
 
             {
                 var loadedRt = RtToLoaded(rt);
@@ -635,7 +635,7 @@ namespace Robust.Client.Graphics.Clyde
                 // Smugleaf moment
                 a();
 
-                FlushRenderQueue();
+                FlushRenderQueue(BatchBreakReason.RtExit);
                 GpuStatsExitTarget();
             }
 

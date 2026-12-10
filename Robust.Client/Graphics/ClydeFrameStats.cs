@@ -17,6 +17,9 @@ namespace Robust.Client.Graphics
 
         public int LastGLDrawCalls, LastClydeDrawCalls, LastBatches;
 
+        /// <summary>The same counted over all frames before the last (since start)</summary>
+        public long TotalGLDrawCalls, TotalClydeDrawCalls, TotalBatches;
+
         /// <summary>Render targets made since the start, and alive now</summary>
         public long RenderTargetsMade;
         public int RenderTargetsAlive;

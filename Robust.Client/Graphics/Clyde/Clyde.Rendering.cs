@@ -360,9 +360,9 @@ namespace Robust.Client.Graphics.Clyde
         /// <summary>
         ///     Flushes the render handle, processing and re-pooling all the command lists.
         /// </summary>
-        private void FlushRenderQueue()
+        private void FlushRenderQueue(BatchBreakReason reason = BatchBreakReason.Flush)
         {
-            FlushBatchQueue();
+            FlushBatchQueue(reason);
 
             // Reset renderer state.
             _currentMatrixModel = Matrix3x2.Identity;
@@ -370,10 +370,10 @@ namespace Robust.Client.Graphics.Clyde
             SetScissorFull(null);
         }
 
-        private void FlushBatchQueue()
+        private void FlushBatchQueue(BatchBreakReason reason = BatchBreakReason.Flush)
         {
             // Finish any batches that may have been WiP.
-            BreakBatch();
+            BreakBatch(reason);
 
             BindVertexArray(BatchVAO.Handle);
             CheckGlError();
@@ -584,7 +584,7 @@ namespace Robust.Client.Graphics.Clyde
 
         private void DrawSetProjViewTransform(in Matrix3x2 proj, in Matrix3x2 view)
         {
-            BreakBatch();
+            BreakBatch(BatchBreakReason.ProjView);
 
             ref var command = ref AllocRenderCommand(RenderCommandType.ProjViewMatrix);
 
@@ -668,7 +668,7 @@ namespace Robust.Client.Graphics.Clyde
 
                 if (availableQuads <= 0)
                 {
-                    FlushBatchQueue();
+                    FlushBatchQueue(BatchBreakReason.BufferFull);
                     continue;
                 }
 
@@ -678,7 +678,7 @@ namespace Robust.Client.Graphics.Clyde
 
                 if (availableQuads <= 0)
                 {
-                    FlushBatchQueue();
+                    FlushBatchQueue(BatchBreakReason.BufferFull);
                     continue;
                 }
 
@@ -752,7 +752,7 @@ namespace Robust.Client.Graphics.Clyde
 
                 if (availableQuads <= 0)
                 {
-                    FlushBatchQueue();
+                    FlushBatchQueue(BatchBreakReason.BufferFull);
                     continue;
                 }
 
@@ -762,7 +762,7 @@ namespace Robust.Client.Graphics.Clyde
 
                 if (availableQuads <= 0)
                 {
-                    FlushBatchQueue();
+                    FlushBatchQueue(BatchBreakReason.BufferFull);
                     continue;
                 }
 
@@ -808,7 +808,7 @@ namespace Robust.Client.Graphics.Clyde
         private void DrawPrimitives(DrawPrimitiveTopology primitiveTopology, ClydeHandle textureId,
             ReadOnlySpan<ushort> indices, ReadOnlySpan<Vertex2D> vertices)
         {
-            FinishBatch();
+            FinishBatch(BatchBreakReason.Primitives);
             _batchMetaData = null;
 
             EnsureBatchSpaceAvailable(vertices.Length, indices.Length);
@@ -843,6 +843,8 @@ namespace Robust.Client.Graphics.Clyde
             command.DrawBatch.ModelMatrix = _currentMatrixModel;
 
             _debugStats.LastBatches += 1;
+            if (_batchBreakStats)
+                CountBatchBreak(BatchBreakReason.OwnBatch);
             _debugStats.LastClydeDrawCalls += 1;
             BatchIndexIndex += indices.Length;
         }
@@ -850,7 +852,7 @@ namespace Robust.Client.Graphics.Clyde
         private void DrawPrimitives(DrawPrimitiveTopology primitiveTopology, ClydeHandle textureId,
             in ReadOnlySpan<Vertex2D> vertices)
         {
-            FinishBatch();
+            FinishBatch(BatchBreakReason.Primitives);
             _batchMetaData = null;
 
             EnsureBatchSpaceAvailable(vertices.Length, 0);
@@ -869,6 +871,8 @@ namespace Robust.Client.Graphics.Clyde
             command.DrawBatch.ModelMatrix = _currentMatrixModel;
 
             _debugStats.LastBatches += 1;
+            if (_batchBreakStats)
+                CountBatchBreak(BatchBreakReason.OwnBatch);
             _debugStats.LastClydeDrawCalls += 1;
             BatchVertexIndex += vertices.Length;
         }
@@ -909,13 +913,13 @@ namespace Robust.Client.Graphics.Clyde
         {
             if (BatchVertexIndex + vtx >= BatchVertexData.Length || BatchIndexIndex + idx > BatchIndexData.Length)
             {
-                FlushBatchQueue();
+                FlushBatchQueue(BatchBreakReason.BufferFull);
             }
         }
 
         private void DrawSetScissor(UIBox2i? scissorBox)
         {
-            BreakBatch();
+            BreakBatch(BatchBreakReason.Scissor);
 
             ref var command = ref AllocRenderCommand(RenderCommandType.Scissor);
 
@@ -935,7 +939,7 @@ namespace Robust.Client.Graphics.Clyde
 
         private void DrawClear(Color color, int stencil, ClearBufferMask mask)
         {
-            BreakBatch();
+            BreakBatch(BatchBreakReason.Clear);
 
             ref var command = ref AllocRenderCommand(RenderCommandType.Clear);
 
@@ -946,7 +950,7 @@ namespace Robust.Client.Graphics.Clyde
 
         private void DrawViewport(Box2i viewport)
         {
-            BreakBatch();
+            BreakBatch(BatchBreakReason.Viewport);
 
             ref var command = ref AllocRenderCommand(RenderCommandType.Viewport);
 
@@ -955,7 +959,7 @@ namespace Robust.Client.Graphics.Clyde
 
         private void DrawRenderTarget(ClydeHandle handle)
         {
-            BreakBatch();
+            BreakBatch(BatchBreakReason.RenderTarget);
 
             ref var command = ref AllocRenderCommand(RenderCommandType.RenderTarget);
 
@@ -984,7 +988,9 @@ namespace Robust.Client.Graphics.Clyde
                 }
 
                 // Data does not match. Finish batch...
-                FinishBatch();
+                FinishBatch(_batchBreakStats
+                    ? StateBreakReason(metaData, textureId, indexed, primitiveType, shaderInstance)
+                    : default);
             }
 
             // ... and start another.
@@ -1003,7 +1009,7 @@ namespace Robust.Client.Graphics.Clyde
             */
         }
 
-        private void FinishBatch()
+        private void FinishBatch(BatchBreakReason reason)
         {
             if (!_batchMetaData.HasValue)
             {
@@ -1011,6 +1017,8 @@ namespace Robust.Client.Graphics.Clyde
             }
 
             var metaData = _batchMetaData.Value;
+            if (_batchBreakStats)
+                CountBatchBreak(reason);
 
             var indexed = metaData.Indexed;
             var currentIndex = indexed ? BatchIndexIndex : BatchVertexIndex;
@@ -1064,9 +1072,9 @@ namespace Robust.Client.Graphics.Clyde
         /// <summary>
         ///     Renderer state that cannot be changed mid-batch has been modified and a new batch will have to be started.
         /// </summary>
-        private void BreakBatch()
+        private void BreakBatch(BatchBreakReason reason)
         {
-            FinishBatch();
+            FinishBatch(reason);
 
             _batchMetaData = null;
         }

@@ -30,8 +30,14 @@ namespace Robust.Client.Graphics.Clyde
             public int Occluders { get; set; }
             public int Entities { get; set; }
 
+            // Since start, for rates
+            public long TotalGLDrawCalls, TotalClydeDrawCalls, TotalBatches;
+
             public void Reset()
             {
+                TotalGLDrawCalls += LastGLDrawCalls;
+                TotalClydeDrawCalls += LastClydeDrawCalls;
+                TotalBatches += LastBatches;
                 LastGLDrawCalls = 0;
                 LastClydeDrawCalls = 0;
                 LastBatches = 0;

@@ -43,6 +43,17 @@ namespace Robust.Client.Graphics
         /// <summary>Render counters (see <see cref="ClydeFrameStats"/>). resetPeaks starts a new GpuMsMax.</summary>
         ClydeFrameStats GetFrameStats(bool resetPeaks) => default;
 
+        /// <summary>
+        /// Batches ended since start, by <see cref="BatchBreakReason"/> (index). Counted only while
+        /// <see cref="BatchBreakStats"/> is on.
+        /// </summary>
+        void GetBatchBreaks(long[] into) { }
+
+        /// <summary>Count batch ends by reason. Detail also compares shader parameters (slower).</summary>
+        bool BatchBreakStats { get => false; set { } }
+
+        bool BatchBreakDetail { get => false; set { } }
+
         Vector2i ScreenSize { get; }
 
         bool IsFocused { get; }
