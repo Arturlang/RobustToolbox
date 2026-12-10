@@ -34,5 +34,6 @@ namespace Robust.Client.WebView
         void FocusExited();
         void Find(string text, bool forward, bool matchCase, bool findNext);
         void StopFinding(bool clearSelection);
+        double ZoomLevel { get; set; }
     }
 }

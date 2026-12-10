@@ -106,6 +106,9 @@ namespace Robust.Client.WebView.Cef
                 }
             }
 
+            if (frame.IsMain)
+                RobustLoadHandler.ResetZoom(browser);
+
             return false;
         }
 

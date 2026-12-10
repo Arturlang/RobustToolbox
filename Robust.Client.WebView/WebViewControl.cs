@@ -226,6 +226,13 @@ namespace Robust.Client.WebView
             _controlImpl.StopFinding(clearSelection);
         }
 
+        /// <summary>Page zoom on CEF's scale: 0 is 100%, each step is 1.2x.</summary>
+        public double ZoomLevel
+        {
+            get => _controlImpl.ZoomLevel;
+            set => _controlImpl.ZoomLevel = value;
+        }
+
         internal bool RaiseFindShortcut(FindShortcut shortcut)
         {
             return FindShortcutPressed?.Invoke(shortcut) ?? false;

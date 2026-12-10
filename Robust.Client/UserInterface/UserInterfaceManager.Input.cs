@@ -273,6 +273,8 @@ internal partial class UserInterfaceManager
 
     public void TestTextEntered(string text) => TextEntered(new TextEnteredEventArgs(text));
 
+    public void TestMouseWheel(MouseWheelEventArgs args) => MouseWheel(args);
+
     public void TextEntered(TextEnteredEventArgs textEnteredEvent)
     {
         if (KeyboardFocused == null)
