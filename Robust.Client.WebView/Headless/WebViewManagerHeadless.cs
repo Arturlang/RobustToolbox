@@ -149,6 +149,8 @@ namespace Robust.Client.WebView.Headless
             public void StopFinding(bool clearSelection)
             {
             }
+
+            public double ZoomLevel { get; set; }
         }
 
         private sealed class WebViewWindowDummy : DummyBase, IWebViewWindow

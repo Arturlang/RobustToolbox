@@ -22,6 +22,11 @@ namespace Robust.Client.UserInterface
         /// </summary>
         void TestTextEntered(string text);
 
+        /// <summary>
+        ///     For tests: a wheel turn, as the OS window gives it, to the control under the point.
+        /// </summary>
+        void TestMouseWheel(Robust.Client.Input.MouseWheelEventArgs args);
+
         InterfaceTheme ThemeDefaults { get; }
 
         /// <summary>

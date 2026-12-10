@@ -172,9 +172,14 @@ namespace Robust.Client.WebView.Cef
                 set
                 {
                     if (_data == null)
+                    {
                         _startUrl = value;
+                    }
                     else
+                    {
+                        RobustLoadHandler.ResetZoom(_data.Browser);
                         _data.Browser.GetMainFrame().LoadUrl(value);
+                    }
                 }
             }
 
@@ -230,6 +235,7 @@ namespace Robust.Client.WebView.Cef
                 DebugTools.AssertNotNull(_data);
 
                 _data!.Texture.Dispose();
+                RobustLoadHandler.ResetZoom(_data.Browser);
                 _data.Browser.GetHost().CloseBrowser(true);
                 _data = null;
                 _pendingScripts.Clear();
@@ -573,6 +579,12 @@ namespace Robust.Client.WebView.Cef
             public void StopFinding(bool clearSelection)
             {
                 _data?.Browser.GetHost().StopFinding(clearSelection);
+            }
+
+            public double ZoomLevel
+            {
+                get => _data?.Browser.GetHost().GetZoomLevel() ?? 0;
+                set => _data?.Browser.GetHost().SetZoomLevel(value);
             }
 
             public void StopLoad()
