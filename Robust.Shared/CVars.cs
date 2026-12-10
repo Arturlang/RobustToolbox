@@ -919,6 +919,13 @@ namespace Robust.Shared
             CVarDef.Create("game.hostname", "MyServer", CVar.ARCHIVE | CVar.REPLICATED | CVar.SERVER);
 
         /// <summary>
+        /// A server tick (input to state send), or the time since the last one, longer than this logs one line of
+        /// its parts, GC and memory (at most one line per 5 s; the others are counted). 0 turns it off.
+        /// </summary>
+        public static readonly CVarDef<int> ServerSlowTickMs =
+            CVarDef.Create("server.slow_tick_ms", 250, CVar.SERVERONLY);
+
+        /// <summary>
         /// Description of the game server in the launcher.
         /// </summary>
         public static readonly CVarDef<string> GameDesc =

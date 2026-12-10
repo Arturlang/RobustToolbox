@@ -41,6 +41,12 @@ namespace Robust.Server
         ///     Enters the main loop of the server. This functions blocks until the server is shut down.
         /// </summary>
         void MainLoop();
+
+        /// <summary>
+        ///     Content's part of a slow tick line (<see cref="Robust.Shared.CVars.ServerSlowTickMs"/>), called on the
+        ///     main thread only when a line is written.
+        /// </summary>
+        Func<string?>? SlowTickDetail { get; set; }
     }
 
     internal interface IBaseServerInternal : IBaseServer

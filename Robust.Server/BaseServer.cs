@@ -717,13 +717,87 @@ namespace Robust.Server
 
         private void Input(FrameEventArgs args)
         {
-            using var _ = TickUsage.WithLabels("Inputs").NewTimer();
-            _systemConsole.UpdateInput();
+            _inputStart = System.Diagnostics.Stopwatch.GetTimestamp();
+            using (TickUsage.WithLabels("Inputs").NewTimer())
+            {
+                _systemConsole.UpdateInput();
 
-            _network.ProcessPackets();
-            _taskManager.ProcessPendingTasks();
+                _network.ProcessPackets();
+                _taskManager.ProcessPendingTasks();
 
-            _modLoader.BroadcastUpdate(ModUpdateLevel.InputPostEngine, args);
+                _modLoader.BroadcastUpdate(ModUpdateLevel.InputPostEngine, args);
+            }
+
+            _inputEnd = System.Diagnostics.Stopwatch.GetTimestamp();
+        }
+
+        public Func<string?>? SlowTickDetail { get; set; }
+
+        // Slow tick line (server.slow_tick_ms): times of the last input phase and tick end, rate limit state
+        private long _inputStart, _inputEnd, _lastTickEnd, _nextSlowLine;
+        private int _slowUnlogged, _gc0AtEnd, _gc1AtEnd, _gc2AtEnd;
+        private TimeSpan _gcPauseAtEnd;
+        private double _slowUnloggedMax;
+
+        private void LogSlowTick(long t0, long tSys, long tPost, long tState, long end, TimeSpan gcPause0,
+            int gc0, int gc1, int gc2)
+        {
+            var threshold = _config.GetCVar(CVars.ServerSlowTickMs);
+            if (SlowTickMs > 0)
+                threshold = SlowTickMs;
+            var input = _inputEnd >= _inputStart && _inputStart > _lastTickEnd ? Ms(_inputStart, _inputEnd) : 0;
+            var since = _lastTickEnd != 0 ? Ms(_lastTickEnd, end) : 0;
+            var work = input + Ms(t0, end);
+            // GC since the end of the last tick: a collection between ticks stalls the loop too
+            if (_lastTickEnd != 0)
+                (gcPause0, gc0, gc1, gc2) = (_gcPauseAtEnd, _gc0AtEnd, _gc1AtEnd, _gc2AtEnd);
+            _lastTickEnd = end;
+            _gcPauseAtEnd = GC.GetTotalPauseDuration();
+            (_gc0AtEnd, _gc1AtEnd, _gc2AtEnd) = (GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2));
+            if (threshold <= 0 || (work < threshold && since < threshold + _time.TickPeriod.TotalMilliseconds))
+                return;
+
+            if (end < _nextSlowLine)
+            {
+                _slowUnlogged++;
+                _slowUnloggedMax = Math.Max(_slowUnloggedMax, Math.Max(work, since));
+                return;
+            }
+
+            _nextSlowLine = end + 5 * System.Diagnostics.Stopwatch.Frequency;
+            var text = new System.Text.StringBuilder();
+            text.Append($"Slow tick {_time.CurTick.Value}: {since:0} ms since the last, work {work:0} ms (input {input:0}, " +
+                        $"engine {Ms(t0, tSys):0}, content {Ms(tSys, tPost):0}, game state {Ms(tPost, tState):0}, flush {Ms(tState, end):0}); " +
+                        $"behind {(_time.RealTime - _time.LastTick).TotalMilliseconds:0} ms; ");
+            var pause = (GC.GetTotalPauseDuration() - gcPause0).TotalMilliseconds;
+            text.Append($"GC +{GC.CollectionCount(0) - gc0}/+{GC.CollectionCount(1) - gc1}/+{GC.CollectionCount(2) - gc2} pause {pause:0} ms");
+            var info = GC.GetGCMemoryInfo(GCKind.Any);
+            if (GC.CollectionCount(0) != gc0)
+            {
+                double last = 0;
+                foreach (var p in info.PauseDurations)
+                    last += p.TotalMilliseconds;
+                text.Append($" (last gen{info.Generation}{(info.Concurrent ? " background" : "")}{(info.Compacted ? " compacting" : "")} {last:0} ms)");
+            }
+
+            var load = info.TotalAvailableMemoryBytes > 0 ? 100.0 * info.MemoryLoadBytes / info.TotalAvailableMemoryBytes : 0;
+            text.Append($"; memory load {load:0} % at the last GC, heap {GC.GetTotalMemory(false) / 1048576.0:0} MB, " +
+                        $"committed {info.TotalCommittedBytes / 1048576.0:0} MB");
+            try
+            {
+                if (SlowTickDetail?.Invoke() is { Length: > 0 } detail)
+                    text.Append("; ").Append(detail);
+            }
+            catch (Exception e)
+            {
+                text.Append("; detail failed: ").Append(e.GetType().Name);
+            }
+
+            if (_slowUnlogged > 0)
+                text.Append($"; {_slowUnlogged} more slow ticks since the last line (longest {_slowUnloggedMax:0} ms)");
+            _slowUnlogged = 0;
+            _slowUnloggedMax = 0;
+            _logger.Warning(text.ToString());
         }
 
         private void Update(FrameEventArgs frameEventArgs)
@@ -733,19 +807,10 @@ namespace Robust.Server
 
             _systemConsole.UpdateTick();
 
-            // Env ROBUST_SLOW_TICK_MS: log the parts of each tick that takes longer
-            var slow = SlowTickMs > 0;
-            long t0 = 0, tSys = 0, tPost = 0, tState = 0;
-            var gcPause0 = TimeSpan.Zero;
-            int gc0 = 0, gc1 = 0, gc2 = 0;
-            if (slow)
-            {
-                t0 = System.Diagnostics.Stopwatch.GetTimestamp();
-                gcPause0 = GC.GetTotalPauseDuration();
-                gc0 = GC.CollectionCount(0);
-                gc1 = GC.CollectionCount(1);
-                gc2 = GC.CollectionCount(2);
-            }
+            // Parts of the tick for the slow tick line (server.slow_tick_ms)
+            var t0 = System.Diagnostics.Stopwatch.GetTimestamp();
+            var gcPause0 = GC.GetTotalPauseDuration();
+            int gc0 = GC.CollectionCount(0), gc1 = GC.CollectionCount(1), gc2 = GC.CollectionCount(2);
 
             using (TickUsage.WithLabels("PreEngine").NewTimer())
             {
@@ -770,38 +835,24 @@ namespace Robust.Server
 
             // Pass Histogram into the IEntityManager.Update so it can do more granular measuring.
             _entityManager.TickUpdate(frameEventArgs.DeltaSeconds, noPredictions: false, TickUsage);
-            if (slow)
-                tSys = System.Diagnostics.Stopwatch.GetTimestamp();
+            var tSys = System.Diagnostics.Stopwatch.GetTimestamp();
 
             using (TickUsage.WithLabels("PostEngine").NewTimer())
             {
                 _modLoader.BroadcastUpdate(ModUpdateLevel.PostEngine, frameEventArgs);
             }
-            if (slow)
-                tPost = System.Diagnostics.Stopwatch.GetTimestamp();
+            var tPost = System.Diagnostics.Stopwatch.GetTimestamp();
 
             using (TickUsage.WithLabels("GameState").NewTimer())
             {
                 _stateManager.SendGameStateUpdate();
             }
-            if (slow)
-                tState = System.Diagnostics.Stopwatch.GetTimestamp();
+            var tState = System.Diagnostics.Stopwatch.GetTimestamp();
 
             // The tick's states and events to each client in full packets, now
             _network.FlushSendQueue();
 
-            if (slow)
-            {
-                var end = System.Diagnostics.Stopwatch.GetTimestamp();
-                var total = Ms(t0, end);
-                if (total >= SlowTickMs)
-                {
-                    _logger.Warning($"Slow tick {_time.CurTick.Value}: {total:0.0} ms: engine {Ms(t0, tSys):0.0}, content {Ms(tSys, tPost):0.0}, " +
-                                    $"game state {Ms(tPost, tState):0.0}, flush {Ms(tState, end):0.0}; " +
-                                    $"GC pause {(GC.GetTotalPauseDuration() - gcPause0).TotalMilliseconds:0.0} ms, " +
-                                    $"gen0/1/2 +{GC.CollectionCount(0) - gc0}/+{GC.CollectionCount(1) - gc1}/+{GC.CollectionCount(2) - gc2}");
-                }
-            }
+            LogSlowTick(t0, tSys, tPost, tState, System.Diagnostics.Stopwatch.GetTimestamp(), gcPause0, gc0, gc1, gc2);
         }
 
         private static readonly int SlowTickMs =
