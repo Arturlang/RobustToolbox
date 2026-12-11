@@ -733,6 +733,8 @@ namespace Robust.Server
 
         public Func<string?>? SlowTickDetail { get; set; }
 
+        public Action<ServerTickTimes>? TickTimes { get; set; }
+
         // Slow tick line (server.slow_tick_ms): times of the last input phase and tick end, rate limit state
         private long _inputStart, _inputEnd, _lastTickEnd, _nextSlowLine;
         private int _slowUnlogged, _gc0AtEnd, _gc1AtEnd, _gc2AtEnd;
@@ -752,9 +754,26 @@ namespace Robust.Server
             if (_lastTickEnd != 0)
                 (gcPause0, gc0, gc1, gc2) = (_gcPauseAtEnd, _gc0AtEnd, _gc1AtEnd, _gc2AtEnd);
             _lastTickEnd = end;
-            _gcPauseAtEnd = GC.GetTotalPauseDuration();
-            (_gc0AtEnd, _gc1AtEnd, _gc2AtEnd) = (GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2));
-            if (threshold <= 0 || (work < threshold && since < threshold + _time.TickPeriod.TotalMilliseconds))
+            var pauseNow = GC.GetTotalPauseDuration();
+            int c0 = GC.CollectionCount(0), c1 = GC.CollectionCount(1), c2 = GC.CollectionCount(2);
+            var slow = threshold > 0 && (work >= threshold || since >= threshold + _time.TickPeriod.TotalMilliseconds);
+            if (TickTimes is { } tickTimes)
+            {
+                try
+                {
+                    tickTimes(new ServerTickTimes(_time.CurTick.Value, since, work, input, Ms(t0, tSys), Ms(tSys, tPost),
+                        Ms(tPost, tState), Ms(tState, end), slow ? (_time.RealTime - _time.LastTick).TotalMilliseconds : 0,
+                        c0 - gc0, c1 - gc1, c2 - gc2, (pauseNow - gcPause0).TotalMilliseconds, slow));
+                }
+                catch (Exception e)
+                {
+                    _logger.Error($"TickTimes handler failed: {e}");
+                }
+            }
+
+            _gcPauseAtEnd = pauseNow;
+            (_gc0AtEnd, _gc1AtEnd, _gc2AtEnd) = (c0, c1, c2);
+            if (!slow)
                 return;
 
             if (end < _nextSlowLine)

@@ -47,7 +47,30 @@ namespace Robust.Server
         ///     main thread only when a line is written.
         /// </summary>
         Func<string?>? SlowTickDetail { get; set; }
+
+        /// <summary>
+        ///     Each server tick, after its state send, on the main thread: the tick's times. For content's own tick
+        ///     statistics and stall log. Called before the slow tick line, so content can prepare its detail.
+        /// </summary>
+        Action<ServerTickTimes>? TickTimes { get; set; }
     }
+
+    /// <summary>The times of one server tick (ms) and the GCs since the tick before</summary>
+    public readonly record struct ServerTickTimes(
+        uint Tick,
+        double SinceLastMs,
+        double WorkMs,
+        double InputMs,
+        double EngineMs,
+        double ContentMs,
+        double StateMs,
+        double FlushMs,
+        double BehindMs,
+        int Gc0,
+        int Gc1,
+        int Gc2,
+        double GcPauseMs,
+        bool Slow);
 
     internal interface IBaseServerInternal : IBaseServer
     {
