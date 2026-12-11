@@ -584,6 +584,9 @@ public sealed partial class AudioSystem : SharedAudioSystem
         component.Global = true;
         component.Source.Global = true;
         DirtyField(entity, component, nameof(AudioComponent.Global));
+
+        // As PlayEntity: else the source plays at gain 0 until the next audio tick
+        ProcessStream(entity, component, Transform(entity), GetListenerCoordinates());
         return (entity, component);
     }
 
