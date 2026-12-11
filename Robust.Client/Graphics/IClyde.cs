@@ -172,6 +172,15 @@ namespace Robust.Client.Graphics
         void Screenshot(ScreenshotType type, CopyPixelsDelegate<Rgb24> callback, UIBox2i? subRegion = null);
 
         /// <summary>
+        ///     As <see cref="Screenshot"/> with <see cref="ScreenshotType.Final"/>, of one window (a secondary window
+        ///     too): its image as drawn in the next frame, UI included. Needs no OS screen capture.
+        /// </summary>
+        void ScreenshotWindow(IClydeWindow window, CopyPixelsDelegate<Rgb24> callback)
+        {
+            Screenshot(ScreenshotType.Final, callback);
+        }
+
+        /// <summary>
         ///     Async version of <see cref="Screenshot"/>.
         /// </summary>
         Task<Image<Rgb24>> ScreenshotAsync(ScreenshotType type, UIBox2i? subRegion = null)

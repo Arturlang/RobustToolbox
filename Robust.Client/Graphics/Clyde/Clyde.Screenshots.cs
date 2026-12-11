@@ -32,7 +32,12 @@ namespace Robust.Client.Graphics.Clyde
 
         public void Screenshot(ScreenshotType type, CopyPixelsDelegate<Rgb24> callback, UIBox2i? subRegion = null)
         {
-            _queuedScreenshots.Add(new QueuedScreenshot(type, callback, subRegion));
+            _queuedScreenshots.Add(new QueuedScreenshot(type, callback, subRegion, null));
+        }
+
+        public void ScreenshotWindow(IClydeWindow window, CopyPixelsDelegate<Rgb24> callback)
+        {
+            _queuedScreenshots.Add(new QueuedScreenshot(ScreenshotType.Final, callback, null, window));
         }
 
         private void TakeScreenshot(ScreenshotType type)
@@ -47,12 +52,25 @@ namespace Robust.Client.Graphics.Clyde
 
             for (var i = 0; i < _queuedScreenshots.Count; i++)
             {
-                var (qType, callback, subRegion) = _queuedScreenshots[i];
+                var (qType, callback, subRegion, window) = _queuedScreenshots[i];
                 if (qType != type)
                     continue;
 
-                DoCopyPixels(ScreenSize, subRegion, callback);
                 _queuedScreenshots.RemoveSwap(i--);
+                if (window == null || window == MainWindow)
+                {
+                    DoCopyPixels(ScreenSize, subRegion, callback);
+                    continue;
+                }
+
+                // A secondary window was drawn into its own target earlier this frame; read it before the swap
+                if (window.IsDisposed)
+                    continue;
+
+                var loaded = RtToLoaded(window.RenderTarget);
+                BindRenderTargetImmediate(loaded);
+                DoCopyPixels(loaded.Size, subRegion, callback);
+                BindRenderTargetImmediate(RtToLoaded(MainWindow.RenderTarget));
             }
         }
 
@@ -210,7 +228,8 @@ namespace Robust.Client.Graphics.Clyde
         private sealed record QueuedScreenshot(
             ScreenshotType Type,
             CopyPixelsDelegate<Rgb24> Callback,
-            UIBox2i? SubRegion);
+            UIBox2i? SubRegion,
+            IClydeWindow? Window);
 
         private sealed record TransferringPixelCopy(
             uint Pbo,
