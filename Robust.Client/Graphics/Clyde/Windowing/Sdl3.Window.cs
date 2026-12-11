@@ -631,26 +631,44 @@ internal partial class Clyde
                     if (curCtx != reg.GlContext || curWin != reg.Sdl3Window)
                         throw new InvalidOperationException("Window context must be current!");
 
-                    SDL.SDL_GL_SetSwapInterval(0);
                     dwmFlush = true;
                     swapInterval = reg.SwapInterval;
                 }
             }
+
+            // The driver's interval stays 0 while DwmFlush paces (as GLFW): setting it costs about 0.45 ms a call
+            // on NVIDIA (PERF-17), so it is set only when it changes, not twice each frame.
+            var wantInterval = dwmFlush ? 0 : reg.SwapInterval;
+            if (reg.AppliedInterval != wantInterval)
+            {
+                var s0 = System.Diagnostics.Stopwatch.GetTimestamp();
+                SDL.SDL_GL_SetSwapInterval(wantInterval);
+                reg.AppliedInterval = wantInterval;
+                Robust.Shared.Timing.LoopStats.SwapIntervalSets++;
+                if (reg.IsMainWindow)
+                    Robust.Shared.Timing.LoopStats.SwapSetIntervalTicks = System.Diagnostics.Stopwatch.GetTimestamp() - s0;
+            }
 #endif
 
             //_sawmill.Debug($"Swapping: {window.Id} @ {_clyde._gameTiming.CurFrame}");
+            var w0 = System.Diagnostics.Stopwatch.GetTimestamp();
             SDL.SDL_GL_SwapWindow(windowPtr);
+            if (reg.IsMainWindow)
+                Robust.Shared.Timing.LoopStats.SwapWindowTicks = System.Diagnostics.Stopwatch.GetTimestamp() - w0;
 
 #if WINDOWS
             if (dwmFlush)
             {
+                var flushStart = Robust.Shared.Timing.LoopStats.On && reg.IsMainWindow
+                    ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
                 var i = swapInterval;
                 while (i-- > 0)
                 {
                     Windows.DwmFlush();
                 }
 
-                SDL.SDL_GL_SetSwapInterval(swapInterval);
+                if (flushStart != 0)
+                    Robust.Shared.Timing.LoopStats.SwapFlushTicks = System.Diagnostics.Stopwatch.GetTimestamp() - flushStart;
             }
 #endif
         }
@@ -791,6 +809,9 @@ internal partial class Clyde
             public bool Fullscreen;
 #pragma warning restore CS0649
             public int SwapInterval;
+
+            // The interval last given to the driver (Windows: 0 while DwmFlush paces); -1 none yet
+            public int AppliedInterval = -1;
 
             // Kept around to avoid it being GCd.
             public CursorImpl? Cursor;
