@@ -163,6 +163,25 @@ namespace Robust.Shared.Timing
             return lap;
         }
 
+        // Sleep, then spin the last LoopStats.LimitSpinTicks (test)
+        private void LimitSleep(TimeSpan time)
+        {
+            var spin = LoopStats.LimitSpinTicks;
+            if (spin <= 0)
+            {
+                _precisionSleep.Sleep(time);
+                return;
+            }
+
+            var ticks = (long)(time.TotalSeconds * System.Diagnostics.Stopwatch.Frequency);
+            var end = System.Diagnostics.Stopwatch.GetTimestamp() + ticks;
+            if (ticks > spin)
+                _precisionSleep.Sleep(TimeSpan.FromSeconds((double)(ticks - spin) / System.Diagnostics.Stopwatch.Frequency));
+
+            while (System.Diagnostics.Stopwatch.GetTimestamp() < end)
+                Thread.SpinWait(20);
+        }
+
         private bool RenderDue()
         {
             var period = RenderMinFrameTime;
@@ -429,7 +448,7 @@ namespace Robust.Shared.Timing
 
                         var sleepTime = wake - _timing.RealTime;
                         if (sleepTime.Ticks > 0)
-                            _precisionSleep.Sleep(sleepTime);
+                            LimitSleep(sleepTime);
 
                         break;
 
@@ -442,8 +461,7 @@ namespace Robust.Shared.Timing
                         var timeRemaining = LimitMinFrameTime - curTimeSpent - lastFrameOver;
                         if (timeRemaining.Ticks > 0)
                         {
-                            var sw2 = RStopwatch.StartNew();
-                            _precisionSleep.Sleep(timeRemaining);
+                            LimitSleep(timeRemaining);
                         }
 
                         break;

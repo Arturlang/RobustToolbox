@@ -15,6 +15,7 @@ using Robust.Shared.Map;
 using Robust.Shared.Map.Components;
 using Robust.Shared.Maths;
 using Robust.Shared.Profiling;
+using Robust.Shared.Timing;
 using Robust.Shared.Utility;
 
 namespace Robust.Client.Graphics.Clyde
@@ -84,6 +85,16 @@ namespace Robust.Client.Graphics.Clyde
                 return;
             }
 
+            long finishTicks = 0;
+            if (LoopStats.On)
+                LoopStats.RunCalibrate();
+            if (LoopStats.FinishBeforeFrame && LoopStats.On)
+            {
+                var f0 = FrameStatsNow();
+                GL.Finish();
+                finishTicks = FrameStatsNow() - f0;
+            }
+
             GpuStatsFrameBegin();
             GpuTimerFrameBegin();
             var uiStart = FrameStatsNow();
@@ -120,6 +131,8 @@ namespace Robust.Client.Graphics.Clyde
             var swapEnd = FrameStatsNow();
             if (swapStart != 0 && swapEnd != 0)
                 _fsSwapTicks += swapEnd - swapStart;
+            if (uiStart != 0 && swapEnd != 0)
+                LoopStats.FrameDone(uiStart, swapStart, swapEnd, finishTicks);
             _fsFrames++;
 
             using (_prof.Group("Stats"))
