@@ -32,7 +32,10 @@ namespace Robust.Client.WebView
                 _alwaysActive = value;
 
                 if (_alwaysActive && !_controlImpl.IsOpen)
+                {
+                    UpdateIdle();
                     _controlImpl.StartBrowser();
+                }
                 else if (!_alwaysActive && _controlImpl.IsOpen && !IsInsideTree)
                     _controlImpl.CloseBrowser();
             }
@@ -76,6 +79,7 @@ namespace Robust.Client.WebView
         {
             base.EnteredTree();
 
+            UpdateIdle();
             if (!_controlImpl.IsOpen)
                 _controlImpl.StartBrowser();
         }
@@ -86,6 +90,38 @@ namespace Robust.Client.WebView
 
             if (!_alwaysActive)
                 _controlImpl.CloseBrowser();
+            else
+                UpdateIdle();
+        }
+
+        protected override void VisibilityChanged(bool newVisible)
+        {
+            base.VisibilityChanged(newVisible);
+
+            UpdateIdle();
+        }
+
+        private bool _ownerHidden;
+
+        /// <summary>
+        /// The owner does not show the control (an OS window of its that is hidden: the UI tree does not know). An
+        /// open browser that is not shown paints 10 frames a second, not 60; its page runs as before.
+        /// </summary>
+        public bool OwnerHidden
+        {
+            get => _ownerHidden;
+            set
+            {
+                _ownerHidden = value;
+                UpdateIdle();
+            }
+        }
+
+        // Only the owner's word: a popup that waits to show needs its page painted while it is out of the tree
+        // (OpenDream's browse() popups show after a frame at their size)
+        private void UpdateIdle()
+        {
+            _controlImpl.SetIdle(_ownerHidden);
         }
 
         protected internal override void MouseMove(GUIMouseMoveEventArgs args)

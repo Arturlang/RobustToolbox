@@ -178,6 +178,7 @@ namespace Robust.Client.WebView.Cef
             {
                 control.CheckPaintedSize(sizeRepaintMs);
                 control.FlushPendingScripts();
+                control.CheckIdle();
             }
         }
 

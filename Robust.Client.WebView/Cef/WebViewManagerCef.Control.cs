@@ -211,7 +211,7 @@ namespace Robust.Client.WebView.Cef
 
                 var settings = new CefBrowserSettings()
                 {
-                    WindowlessFrameRate = 60
+                    WindowlessFrameRate = _idle ? IdleFrameRate : 60
                 };
                 if (Owner.PageBackground is { } bg)
                     settings.BackgroundColor = new CefColor(255, bg.RByte, bg.GByte, bg.BByte);
@@ -490,6 +490,7 @@ namespace Robust.Client.WebView.Cef
                 // old frame until it changed (1 resize in 5 in scenes/paintstall).
                 _data.Browser.GetHost().WasResized();
                 _sizeRepaintClock.Restart();
+                Wake();
             }
 
             // An Invalidate (RepaintPage) just before a resize can drop the frame at the new size the same way
@@ -569,6 +570,62 @@ namespace Robust.Client.WebView.Cef
             public void RepaintPage()
             {
                 _data?.Browser.GetHost().Invalidate(CefPaintElementType.View);
+            }
+
+            // A control not shown paints 10 frames a second: a hidden /tg/ tgui_say page painted 62 frames a second.
+            // Not less: the frame timer takes up to a frame to see the rate go back to 60 when shown (at 1 a
+            // second scenes/sayfocus failed 1 run in 4: the page read the old scale)
+            private const int IdleFrameRate = 10;
+            private bool _idle;
+
+            /// <summary>Frames the browser painted while the control was idle (test probe)</summary>
+            public int IdlePaints;
+
+            // An idle browser that was resized (or its screen scale changed) paints at 60 frames for a second: the
+            // page's resize and devicePixelRatio handlers run in frames (requestAnimationFrame); at 1 frame a second
+            // a hidden tgui_say page set its size from the old scale (scenes/sayfocus)
+            private bool _awake;
+            private readonly System.Diagnostics.Stopwatch _wakeClock = new();
+
+            private void Wake()
+            {
+                if (!_idle || _data == null)
+                    return;
+
+                _wakeClock.Restart();
+                if (_awake)
+                    return;
+
+                _awake = true;
+                _data.Browser.GetHost().SetWindowlessFrameRate(60);
+            }
+
+            /// <summary>Each frame (WebViewManagerCef.Update): an idle browser woken by a resize goes back to idle</summary>
+            public void CheckIdle()
+            {
+                if (!_awake || _wakeClock.ElapsedMilliseconds < 1000)
+                    return;
+
+                _awake = false;
+                if (_idle && _data != null)
+                    _data.Browser.GetHost().SetWindowlessFrameRate(IdleFrameRate);
+            }
+
+            public void SetIdle(bool idle)
+            {
+                if (_idle == idle)
+                    return;
+
+                _idle = idle;
+                _awake = false;
+                if (_data == null)
+                    return;
+
+                var host = _data.Browser.GetHost();
+                host.SetWindowlessFrameRate(idle ? IdleFrameRate : 60);
+                // Shown again: a frame now, not at the next change of the page
+                if (!idle)
+                    host.Invalidate(CefPaintElementType.View);
             }
 
             public void Find(string text, bool forward, bool matchCase, bool findNext)

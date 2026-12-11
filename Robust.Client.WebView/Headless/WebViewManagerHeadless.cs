@@ -89,6 +89,10 @@ namespace Robust.Client.WebView.Headless
             {
             }
 
+            public void SetIdle(bool idle)
+            {
+            }
+
             public void StartBrowser()
             {
             }

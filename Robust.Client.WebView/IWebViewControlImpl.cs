@@ -19,6 +19,12 @@ namespace Robust.Client.WebView
 
         void RepaintPage();
 
+        /// <summary>
+        /// The control is not shown (out of the UI tree, or hidden): its browser, kept open (AlwaysActive), paints
+        /// 10 frames a second, not 60. Its page runs as before (not a hidden page: no timer throttling).
+        /// </summary>
+        void SetIdle(bool idle);
+
         void StartBrowser();
         void CloseBrowser();
         void MouseMove(GUIMouseMoveEventArgs args);
