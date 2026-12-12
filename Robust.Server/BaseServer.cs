@@ -799,7 +799,7 @@ namespace Robust.Server
                 text.Append($" (last gen{info.Generation}{(info.Concurrent ? " background" : "")}{(info.Compacted ? " compacting" : "")} {last:0} ms)");
             }
 
-            var load = info.TotalAvailableMemoryBytes > 0 ? 100.0 * info.MemoryLoadBytes / info.TotalAvailableMemoryBytes : 0;
+            var load = MachineMemory.LoadPercent(info);
             text.Append($"; memory load {load:0} % at the last GC, heap {GC.GetTotalMemory(false) / 1048576.0:0} MB, " +
                         $"committed {info.TotalCommittedBytes / 1048576.0:0} MB");
             try
